@@ -19,7 +19,7 @@ The original menu accepts line input followed by Enter:
 | `level` | Change difficulty, preserving the original validation and confirmation                                         |
 | `h`     | Use browser printing as the screen-copy equivalent at supported prompts                                        |
 
-The original explicit lower- or uppercase command forms are accepted, rather than arbitrary mixed case. Numeric prompts accept digits only; blank numeric input means zero. Accepted sale offers remove ownership and increase cash. Refusing an offer consumes the original additional random draw and can injure the player. Injured players cannot be sold.
+The original explicit lower- or uppercase command forms are accepted, rather than arbitrary mixed case. Numeric prompts accept digits only; blank numeric input means zero. Borrowing `0` always leaves the prompt. The original (line 2820) refuses even `0` once the debt is over the limit, which can happen after a relegation, and the prompt then has no way out. This is a recorded exception to rules parity ([ADR 0020](adr/0020-zero-always-leaves-borrow.md)). Accepted sale offers remove ownership and increase cash. Refusing an offer consumes the original additional random draw and can injure the player. Injured players cannot be sold.
 
 `99` from the main menu now enters the [first league-match flow](first-league-match.md). `change` now opens [club and player name editing](name-editing.md). `keep` now downloads a [web save](save-load.md) before asking whether to continue. Subsequent increments add further fixtures and seasons. The build's supported scope is also stated outside the reproduced game screen. Browser refresh starts a new game; a downloaded web save can be explicitly loaded.
 

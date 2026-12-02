@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { submitInput } from '../test/input';
+import { creditLimit } from './management';
 import { createSession, flashPhase } from './session';
 import { viewOn } from './view-on';
 
@@ -105,6 +106,23 @@ test('management commands update finances, retry errors and do not reseed on men
   expect(session.view.game?.cash).toBe(130_000);
   expect(session.view.game?.debt).toBe(30_000);
   expect(session.view.game?.seed).toBe(seed);
+});
+
+test('zero leaves Borrow when the debt is over the credit limit', () => {
+  const session = setup();
+  const game = session.view.game!;
+  const over = { ...game, debt: creditLimit(game) + 1 };
+  session.resumeMenu(session.view.frames, over);
+  submitInput(session, 'l');
+  submitInput(session, '1');
+  expect(session.view.screen).toBe('message');
+  submitInput(session, '');
+  expect(session.view.screen).toBe('borrow');
+  submitInput(session, '0');
+  expect(session.view.screen).toBe('message');
+  submitInput(session, '');
+  expect(session.view.screen).toBe('menu');
+  expect(session.view.game).toEqual(over);
 });
 
 test('copy and saving requests do not reset the current game', () => {

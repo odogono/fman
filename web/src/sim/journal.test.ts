@@ -3,8 +3,9 @@ import { expect, test } from 'bun:test';
 import { finishPrompt, submitInput } from '../test/input';
 import { spectrumFrameT } from './frame-clock';
 import { createJournal, openSave, type Journal } from './journal';
+import { creditLimit } from './management';
 import { presentDay, type Ruleset } from './ruleset';
-import { encodeSave, saveVersion } from './save';
+import { borrowEscapeSaveVersion, encodeSave, saveVersion } from './save';
 import { tickerLeadIn, tickerPause } from './ticker';
 
 const state = (journal: ReturnType<typeof createJournal>) => {
@@ -458,4 +459,52 @@ test('saves reject clip lengths that do not fit the match', () => {
     expect(() => openSave(withClips(bad))).toThrow(RangeError);
   }
   expect(() => openSave(withClips(clips, 11))).toThrow(RangeError);
+});
+
+test('a journal from before zero left Borrow replays its inputs as recorded', () => {
+  const menu = setup();
+  const { frames, game } = menu.session.view;
+  const journal = createJournal({
+    frames,
+    game: { ...game!, debt: creditLimit(game!) + 1 },
+    kind: 'menu',
+    ...menu.session.timingState
+  });
+  // Recorded as the base branch did: zero and 99 both refused.
+  journal.borrowTrap(true);
+  for (const text of ['l', '0', '', '99']) {
+    submitInput(journal, text);
+  }
+  const { inputs, ...recorded } = JSON.parse(journal.snapshot()) as {
+    inputs: unknown[][];
+  };
+  const current = inputs.filter(input => input[0] !== 'borrow-trap');
+  const old = openSave(
+    JSON.stringify({
+      ...recorded,
+      inputs: current,
+      version: borrowEscapeSaveVersion - 1
+    })
+  );
+  // Replayed under the current rule, zero would leave Borrow.
+  expect(
+    openSave(JSON.stringify({ ...recorded, inputs: current })).session.view
+      .screen
+  ).toBe('menu');
+  // Before it, both were refused, so the save resumes at the refusal.
+  expect(old.session.view.screen).toBe('message');
+  expect(old.session.view.game?.debt).toBe(creditLimit(game!) + 1);
+  // It stays so across a second save and reload.
+  const resaved = openSave(old.snapshot());
+  expect(state(resaved)).toBe(state(old));
+  // New input reads Borrow under the current rule, in both.
+  for (const copy of [old, resaved]) {
+    submitInput(copy, '');
+    expect(copy.session.view.screen).toBe('borrow');
+    submitInput(copy, '0');
+    submitInput(copy, '');
+    expect(copy.session.view.screen).toBe('menu');
+  }
+  expect(state(resaved)).toBe(state(old));
+  expect(JSON.parse(resaved.snapshot()).inputs).toEqual([]);
 });

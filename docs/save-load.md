@@ -90,6 +90,9 @@ ground in Modern mode's highlights. A game stored
 earlier gives each club the place it holds when loaded.
 Version 16 adds where each picked player plays under
 [natural positions](natural-positions.md).
+Version 17 lets `0` always leave Borrow ([ADR 0020](adr/0020-zero-always-leaves-borrow.md)).
+An earlier journal replays its inputs under the old rule, which refuses `0` over the credit limit, so it resumes on the same screen.
+A `borrow-trap` input records that rule's start and end, so a resumed journal saved again replays the same way.
 Fractional browser phase is not stored; restoring starts a fresh phase and
 does not simulate time spent with the page closed.
 

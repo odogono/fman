@@ -248,7 +248,7 @@ const random: Strategy = {
     switch (view.screen) {
       case 'menu':
         // After a relegation the debt can exceed the new, lower limit until
-        // the next bills dismiss the manager; no loan is then accepted.
+        // the next bills dismiss the manager; no loan is then granted.
         return rng.pick(
           loanRoom(game) < 0
             ? ['s', 'a', 'p', '99']

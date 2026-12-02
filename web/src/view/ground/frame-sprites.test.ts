@@ -193,3 +193,59 @@ test('the crowd is made again only for another ground, or another side cheering'
   expect(crowdOf(frameOf({ cheer: true }), swapped)).not.toBe(cheering);
   expect(crowdOf(kickOff, sides, groundOf(2, 4))).not.toBe(crowdOf(kickOff));
 });
+
+const billboardKey = (s: Billboard) => [s.x, s.z, s.order, s.flat];
+
+test('crowdLayers and pitchLayers match the combined layers in draw sequence and cache both cheering states', () => {
+  const made = createFrameSprites();
+  const frame = frameOf({
+    confetti: [
+      { colour: '#ffff00', x: 10, y: 1 },
+      { colour: '#ffff00', x: 12, y: 2 }
+    ],
+    players: [
+      player({ x: 10, y: -1 }),
+      player({ x: 20, y: pitchLength / 2 }),
+      player({ x: 30, y: pitchLength + 1 })
+    ]
+  });
+  const combined = made.layers(frame, sides, ground);
+  const quiet = made.crowdLayers(ground, undefined);
+  const cheering = made.crowdLayers(ground, sides.attack.kit);
+  const pitch = made.pitchLayers(frame, sides);
+
+  // Alternating between seated and cheering on the same ground (goal wipe)
+  // reuses both cached layer sets without rebuilding either.
+  expect(made.crowdLayers(ground, undefined)).toBe(quiet);
+  expect(made.crowdLayers(ground, sides.attack.kit)).toBe(cheering);
+  expect(cheering).not.toBe(quiet);
+
+  // Confetti specks of the same colour share one palette object for atlas identity caching.
+  const confetti = pitch.at(-1)!;
+  expect(confetti).toHaveLength(2);
+  expect(confetti[0]!.palette).toBe(confetti[1]!.palette);
+
+  expect(quiet).toHaveLength(combined.length);
+  expect(pitch).toHaveLength(combined.length);
+
+  // Layer 0 draws pitch shadows before the top-stand crowd, matching combined[0] exactly.
+  expect([...pitch[0]!, ...quiet[0]!].map(billboardKey)).toEqual(
+    combined[0]!.map(billboardKey)
+  );
+
+  // Layers 1..4 preserve goal-piece slot assignment and per-group order; crowd in
+  // layers 1..3 is outside the boards (spatially disjoint from pitch), and layer 4
+  // has no crowd so confetti draws over everything.
+  expect(quiet[4]).toHaveLength(0);
+  for (let i = 1; i < combined.length; i++) {
+    const crowdSet = new Set(quiet[i]!);
+    expect(quiet[i]!.length + pitch[i]!.length).toBe(combined[i]!.length);
+    for (const fan of quiet[i]!) {
+      expect(fan.x < -3 || fan.x > pitchWidth + 3).toBe(true);
+    }
+    expect(combined[i]!.filter(s => crowdSet.has(s))).toEqual([...quiet[i]!]);
+    expect(
+      combined[i]!.filter(s => !crowdSet.has(s)).map(billboardKey)
+    ).toEqual(pitch[i]!.map(billboardKey));
+  }
+});

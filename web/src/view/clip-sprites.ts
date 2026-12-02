@@ -74,16 +74,24 @@ export const kitColours = (shirt: string) => {
  */
 export type ArtPalette = Readonly<Record<string, string>>;
 
+const playerPalettes = new Map<string, ArtPalette>();
+
 export const playerPalette = (shirt: string, looks: Looks): ArtPalette => {
-  const kit = kitColours(shirt);
-  return {
-    d: kit.shorts,
-    f: looks.skin,
-    h: looks.hair,
-    o: kit.outline,
-    s: kit.shirt,
-    w: '#f4f4f4'
-  };
+  const key = `${shirt}|${looks.skin}|${looks.hair}`;
+  let palette = playerPalettes.get(key);
+  if (!palette) {
+    const kit = kitColours(shirt);
+    palette = {
+      d: kit.shorts,
+      f: looks.skin,
+      h: looks.hair,
+      o: kit.outline,
+      s: kit.shirt,
+      w: '#f4f4f4'
+    };
+    playerPalettes.set(key, palette);
+  }
+  return palette;
 };
 
 /** The cup's silver, its highlight and its ribbon (the cup celebration). */

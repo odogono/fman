@@ -96,6 +96,11 @@ type Pane<K extends ModernScreenKind> = Readonly<{
   ) => void;
   /** Its pane; two kinds may share one. */
   pane: HTMLElement;
+  /**
+   * What a repaint compares to skip an unchanged screen, by default the
+   * whole screen.
+   */
+  shown?: (screen: Extract<ModernScreen, { kind: K }>) => unknown;
   /** Brings kept markup up to date, after any rebuild. */
   update?: (
     pane: HTMLElement,
@@ -132,6 +137,18 @@ const focusFallback: Readonly<Record<string, string>> = {
  * Modern mode's screens: a pane for each, built here and placed on the page
  * by its owner, which shows a Modern screen and the Home screen in them.
  */
+const ids = new WeakMap<object, number>();
+let lastId = 0;
+/** A number for `value` that stays the same for as long as it does. */
+const idOf = (value: object) => {
+  let id = ids.get(value);
+  if (id === undefined) {
+    id = ++lastId;
+    ids.set(value, id);
+  }
+  return id;
+};
+
 export const createModernView = (deps: ModernViewDeps) => {
   const home = document.createElement('div');
   home.id = 'home';
@@ -248,6 +265,17 @@ export const createModernView = (deps: ModernViewDeps) => {
       ],
       paint: (pane, screen) => paintCupResult(pane, screen.cupResult, scene()),
       pane: cupResult,
+      // The ground and the sides are compared as objects: serializing them
+      // on each frame would write out both teams (#319).
+      shown: ({ cupResult: { celebration, ...result } }) => [
+        result,
+        celebration && [
+          celebration.clock,
+          celebration.progress,
+          idOf(celebration.ground),
+          idOf(celebration.sides)
+        ]
+      ],
       update: (pane, screen) =>
         paintCupScene(
           pane,
@@ -394,7 +422,7 @@ export const createModernView = (deps: ModernViewDeps) => {
     const spec = panes[screen.kind as K];
     const { pane } = spec;
     pane.hidden = false;
-    const shown = JSON.stringify(screen);
+    const shown = JSON.stringify(spec.shown ? spec.shown(screen) : screen);
     if (shownOn.get(pane) === shown) {
       return;
     }

@@ -289,6 +289,26 @@ export const createBrowserDom = (app: HTMLElement) => {
   };
   input.addEventListener('input', paintEntry);
 
+  /** Whether `element` shows; Safari before 17.4 lacks `checkVisibility`. */
+  const shows = (element: HTMLElement) =>
+    element.checkVisibility
+      ? element.checkVisibility()
+      : getComputedStyle(element).display !== 'none';
+  /** The original's screen as last rendered, until it is painted. */
+  let unpainted: (() => void) | undefined;
+  /**
+   * Paints the original's screen and entry line, unless a Modern screen
+   * hides them (#319): then they wait, and paint as soon as they show.
+   */
+  const paintMachine = () => {
+    if (!unpainted || !shows(machine)) {
+      return;
+    }
+    unpainted();
+    unpainted = undefined;
+    paintEntry();
+  };
+
   const dom: Dom = {
     applyOptions: (options, touch) => {
       document.documentElement.classList.toggle(
@@ -307,6 +327,8 @@ export const createBrowserDom = (app: HTMLElement) => {
           `${options.scale}px`
         );
       }
+      // Classic mode shows the original's screen again.
+      paintMachine();
     },
     chooseFile: () => loadInput.click(),
     get clipsUnpainted() {
@@ -366,16 +388,19 @@ export const createBrowserDom = (app: HTMLElement) => {
         input.blur();
       }
       screenTitle.textContent = title;
-      screen.height = display.lines.length * 8;
-      screenContext.putImageData(
-        new ImageData(
-          rasterizeCells(display.cells, flashPhase(view)),
-          256,
-          screen.height
-        ),
-        0,
-        0
-      );
+      const flash = flashPhase(view);
+      unpainted = () => {
+        const height = display.lines.length * 8;
+        // Setting a canvas's height clears and reallocates it, even unchanged.
+        if (screen.height !== height) {
+          screen.height = height;
+        }
+        screenContext.putImageData(
+          new ImageData(rasterizeCells(display.cells, flash), 256, height),
+          0,
+          0
+        );
+      };
       const match = view.screen === 'highlights' ? view.highlights : undefined;
       const playback = match?.kind === 'attacks' ? match.timeline : undefined;
       const ticker = match?.kind === 'moments' ? match.timeline : undefined;
@@ -431,7 +456,7 @@ export const createBrowserDom = (app: HTMLElement) => {
       if (clearInput) {
         input.value = '';
       }
-      paintEntry();
+      paintMachine();
       if (focus) {
         input.focus({ preventScroll: true });
       }

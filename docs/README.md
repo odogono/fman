@@ -53,6 +53,6 @@ Exploration:
 - [multiplayer.md](multiplayer.md): what a server-based multiplayer version could take, a proposed format, and prior art.
 - [highlights-engine.md](highlights-engine.md): a new event-based highlights engine for the Enhanced rules, and the top-down sprite view chosen from mockups.
 
-Which parity is required: [ADR-0008](adr/0008-relax-presentation-parity.md) keeps rules parity and makes presentation parity best effort.
+Which parity is required: [ADR-0008](adr/0008-relax-presentation-parity.md) keeps rules parity and makes presentation parity best effort. [ADR-0020](adr/0020-zero-always-leaves-borrow.md) records one exception: `0` always leaves Borrow.
 
 Decisions: [adr/](adr/). Agent workflows: [agents/](agents/).

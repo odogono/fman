@@ -3,6 +3,7 @@ import type { Game } from './management';
 import type { PauseKeyboardState } from './pause-keyboard';
 import { isRuleset, type Ruleset } from './ruleset';
 import {
+  borrowEscapeSaveVersion,
   clipsSaveVersion,
   keptVersion,
   promptBeepsSaveVersion,
@@ -29,7 +30,8 @@ export type JournalInput =
   | ['saved']
   | ['reload']
   | ['clips', number[]]
-  | ['prompt-beeps', boolean];
+  | ['prompt-beeps', boolean]
+  | ['borrow-trap', boolean];
 
 type Base =
   | {
@@ -86,8 +88,14 @@ export const createJournal = (
         game: view.game,
         kind: 'menu'
       };
-      // The checkpoint keeps the session's setting, as its first input.
-      inputs = session.promptBeeps ? [] : [['prompt-beeps', false]];
+      // The checkpoint keeps the session's settings, as its first inputs.
+      inputs = [];
+      if (!session.promptBeeps) {
+        inputs.push(['prompt-beeps', false]);
+      }
+      if (session.borrowTrap) {
+        inputs.push(['borrow-trap', true]);
+      }
     }
   };
   const log = (input: JournalInput) => {
@@ -185,6 +193,12 @@ export const createJournal = (
         log(['prompt-beeps', on]);
       }
     },
+    /** Replays inputs recorded before ADR 0020 under their rule, or stops. */
+    borrowTrap: (on: boolean) => {
+      if (session.setBorrowTrap(on)) {
+        log(['borrow-trap', on]);
+      }
+    },
     reload: () => {
       const done = session.reload();
       if (done) {
@@ -262,6 +276,12 @@ const validInput = (v: unknown, version: number): v is JournalInput => {
     case 'prompt-beeps':
       return (
         version >= promptBeepsSaveVersion &&
+        v.length === 2 &&
+        typeof v[1] === 'boolean'
+      );
+    case 'borrow-trap':
+      return (
+        version >= borrowEscapeSaveVersion &&
         v.length === 2 &&
         typeof v[1] === 'boolean'
       );
@@ -397,6 +417,13 @@ export const openSave = (data: string): Journal => {
   }
   try {
     const journal = createJournal(start);
+    // Inputs recorded before ADR 0020 replay as Borrow then read them.
+    if (
+      (value.version as number) < borrowEscapeSaveVersion &&
+      value.inputs.length > 0
+    ) {
+      journal.borrowTrap(true);
+    }
     for (const input of value.inputs as JournalInput[]) {
       switch (input[0]) {
         case 'advance':
@@ -431,8 +458,13 @@ export const openSave = (data: string): Journal => {
         case 'prompt-beeps':
           journal.promptBeeps(input[1]);
           break;
+        case 'borrow-trap':
+          journal.borrowTrap(input[1]);
+          break;
       }
     }
+    // New input reads Borrow under the current rule.
+    journal.borrowTrap(false);
     // Keys and fingers held when the session was saved have since lifted.
     journal.letGo();
     return journal;

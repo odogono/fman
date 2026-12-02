@@ -15,6 +15,8 @@ import {
   creditLimit,
   isDismissed,
   levels,
+  loanRefused,
+  loanRoom,
   longestManagerName,
   makeSaleOffer,
   repay,
@@ -243,6 +245,11 @@ export const createSession = (
   let soundGeneration = 0;
   /** Whether prompts sound the original's prompt beep (ADR 0015). */
   let promptBeeps = true;
+  /**
+   * Whether Borrow refuses zero over the credit limit, as before ADR 0020;
+   * only while replaying inputs a journal recorded under that rule.
+   */
+  let borrowTrap = false;
   const promptScreens = new Set<Screen>([
     'menu',
     'status',
@@ -767,6 +774,14 @@ export const createSession = (
         }
         const retry = program.screen;
         try {
+          if (
+            retry === 'borrow' &&
+            borrowTrap &&
+            number === 0 &&
+            loanRoom(program.game!) < 0
+          ) {
+            throw loanRefused(program.game!);
+          }
           program.game =
             program.screen === 'borrow'
               ? borrow(program.game!, number)
@@ -1049,6 +1064,19 @@ export const createSession = (
      * Turns the prompt beep on or off for prompts still to come (ADR 0015);
      * a beep already sounding plays out. Returns whether it changed.
      */
+    get borrowTrap() {
+      return borrowTrap;
+    },
+    /**
+     * Turns on the rule before ADR 0020, which refuses zero in Borrow over the
+     * credit limit, to replay a journal recorded under it. Returns whether it
+     * changed.
+     */
+    setBorrowTrap: (on: boolean) => {
+      const changed = borrowTrap !== on;
+      borrowTrap = on;
+      return changed;
+    },
     setPromptBeeps: (on: boolean) => {
       const changed = promptBeeps !== on;
       promptBeeps = on;

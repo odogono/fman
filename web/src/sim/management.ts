@@ -290,15 +290,19 @@ const validateAmount = (amount: number) => {
   }
 };
 
+/** The original's refusal of a loan beyond the credit limit. */
+export const loanRefused = (game: Game) =>
+  new RangeError(`Sorry, your credit limit is £ ${creditLimit(game)}`);
+
 /**
  * Borrows `amount`, within the loan room. A loan of nothing always leaves the
- * game unchanged: the original refuses even zero once the debt is over the
- * limit, which traps the prompt, so the way out is kept (#312).
+ * game unchanged, even over the limit, where the original refuses it and
+ * traps the prompt (ADR 0020).
  */
 export const borrow = (game: Game, amount: number): Game => {
   validateAmount(amount);
   if (amount > 0 && amount > loanRoom(game)) {
-    throw new RangeError(`Sorry, your credit limit is £ ${creditLimit(game)}`);
+    throw loanRefused(game);
   }
   return { ...game, cash: game.cash + amount, debt: game.debt + amount };
 };

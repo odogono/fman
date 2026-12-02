@@ -4,7 +4,15 @@ import { Renderer, type OGLRenderingContext } from 'ogl';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 import type { ArtGrid } from '../assets/clip-sprites';
-import type { ArtPalette } from '../clip-sprites';
+import {
+  facialHairs,
+  hairColours,
+  haircuts,
+  playerPalette,
+  skinTones,
+  spriteFor,
+  type ArtPalette
+} from '../clip-sprites';
 import type { Billboard } from './frame-sprites';
 
 // Characterization tests for the ground's sprite atlas and billboard layers
@@ -90,6 +98,7 @@ const flat = new Proxy(
   }
 );
 
+let atlasKey: typeof import('./billboards').atlasKey;
 let createAtlas: typeof import('./billboards').createAtlas;
 let createBillboards: typeof import('./billboards').createBillboards;
 let createLayers: typeof import('./billboards').createLayers;
@@ -101,7 +110,7 @@ beforeAll(async () => {
     return kind.startsWith('webgl') ? webgl : flat;
   } as never;
   ({ gl } = new Renderer({ canvas: document.createElement('canvas') }));
-  ({ createAtlas, createBillboards, createLayers } =
+  ({ atlasKey, createAtlas, createBillboards, createLayers } =
     await import('./billboards'));
 });
 
@@ -281,4 +290,80 @@ test('createLayers refills every layer when the atlas restarts mid-fill', () => 
     Array.from(atlas.rect(s1.grid, s1.palette, false))
   );
   expect(Array.from(rect0)).not.toEqual(Array.from(rect1));
+});
+
+test('atlas keys distinguish every appearance trait without colliding', () => {
+  const pose = { facing: 'down', pose: 'stand', travelled: 0 } as const;
+  const kit = '#d70000';
+  const baseLooks = {
+    facialHair: 'none',
+    hair: hairColours[0],
+    haircut: 'standard',
+    skin: skinTones[0]
+  } as const;
+
+  // Distinct haircuts produce distinct atlas keys even with identical palette.
+  const haircutKeys = new Set(
+    haircuts.map(haircut => {
+      const sprite = spriteFor(pose, { facialHair: 'none', haircut });
+      return atlasKey(
+        sprite.grid,
+        playerPalette(kit, baseLooks),
+        sprite.mirrored
+      );
+    })
+  );
+  expect(haircutKeys.size).toBe(haircuts.length);
+
+  // Distinct facial hairs produce distinct atlas keys.
+  const facialKeys = new Set(
+    facialHairs.map(facialHair => {
+      const sprite = spriteFor(pose, { facialHair, haircut: 'bald' });
+      return atlasKey(
+        sprite.grid,
+        playerPalette(kit, baseLooks),
+        sprite.mirrored
+      );
+    })
+  );
+  expect(facialKeys.size).toBe(facialHairs.length);
+
+  // Distinct hair colours and skin tones produce distinct atlas keys.
+  const hairKeys = new Set(
+    hairColours.map(hair => {
+      const sprite = spriteFor(pose, baseLooks);
+      return atlasKey(
+        sprite.grid,
+        playerPalette(kit, { ...baseLooks, hair }),
+        sprite.mirrored
+      );
+    })
+  );
+  expect(hairKeys.size).toBe(hairColours.length);
+
+  const skinKeys = new Set(
+    skinTones.map(skin => {
+      const sprite = spriteFor(pose, baseLooks);
+      return atlasKey(
+        sprite.grid,
+        playerPalette(kit, { ...baseLooks, skin }),
+        sprite.mirrored
+      );
+    })
+  );
+  expect(skinKeys.size).toBe(skinTones.length);
+
+  // Mirrored left/right sprites do not collide in the atlas.
+  const left = spriteFor(
+    { facing: 'left', pose: 'stand', travelled: 0 },
+    { facialHair: 'beard', haircut: 'parted' }
+  );
+  const right = spriteFor(
+    { facing: 'right', pose: 'stand', travelled: 0 },
+    { facialHair: 'beard', haircut: 'parted' }
+  );
+  const palette = playerPalette(kit, baseLooks);
+  expect(atlasKey(left.grid, palette, left.mirrored)).not.toBe(
+    atlasKey(right.grid, palette, right.mirrored)
+  );
 });

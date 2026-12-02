@@ -2139,8 +2139,8 @@ export const haircutArt: Readonly<
       '....oooooo....',
       '..ooffffffoo..',
       '   ffffffff   ',
-      '    ffffff    ',
-      '    ffffff    ',
+      '     ffff     ',
+      '     ffff     ',
       '   ffffffff   '
     ],
     left: [
@@ -2207,7 +2207,18 @@ export const haircutArt: Readonly<
       '   ffffffff   '
     ],
     left: ['.o..o..o..o.', 'ohoohoohooho', '.ohhhhhhhho.'],
-    up: ['..o..o..o..o..', '.ohoohoohooho.', '.ohhhhhhhhhho.']
+    up: [
+      '..o..o..o..o..',
+      '.ohoohoohooho.',
+      '.ohhhhhhhhhho.',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '    f ff f    '
+    ]
   }
 };
 
@@ -2413,7 +2424,7 @@ export const uprightHeads: ReadonlyMap<ArtGrid, HeadAnchor> = new Map<
     playerArt.header.down[1]!,
     { clipLeft: 6, faceX: 2, faceY: -3, facing: 'down', x: 5, y: 0 }
   ],
-  [playerArt.header.down[2]!, { faceY: 2, facing: 'down', x: 1, y: 0 }],
+  [playerArt.header.down[2]!, { faceY: 1, facing: 'down', x: 1, y: 0 }],
   [playerArt.header.left[0]!, { facing: 'left', x: 0, y: 0 }],
   [playerArt.header.left[1]!, { facing: 'left', x: 3, y: 0 }],
   [
@@ -2447,19 +2458,19 @@ export const uprightHeads: ReadonlyMap<ArtGrid, HeadAnchor> = new Map<
   [playerArt.hold.left, { clipTop: 5, faceY: 3, facing: 'left', x: 0, y: 4 }],
   [
     playerArt.hold.up,
-    { clipLeft: 3, clipRight: 12, clipTop: 6, facing: 'up', x: 1, y: 4 }
+    { clipLeft: 3, clipRight: 12, clipTop: 6, facing: 'up', x: 1, y: 3 }
   ],
   [liftArt[0]!, { faceY: 1, facing: 'down', x: 0, y: 0 }],
   [
     liftArt[1]!,
     {
-      clipLeft: 4,
-      clipRight: 13,
+      clipLeft: 3,
+      clipRight: 14,
       clipTop: 4,
       faceY: 2,
       facing: 'down',
       x: 2,
-      y: 2
+      y: 1
     }
   ],
   [

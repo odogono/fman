@@ -233,27 +233,37 @@ test('a celebrating run strides as a run, and a jump crouches then leaps', () =>
 
 test('haircuts and facial hair composite cleanly onto every upright pose', () => {
   const palette = new Set<string>(artColours);
-  const uprightEntries: [string, ArtGrid][] = [
+  const uprightEntries: [string, 'down' | 'left' | 'up', ArtGrid][] = [
     ...Array.from(uprightPoses)
       .filter((p): p is keyof typeof playerArt => p in playerArt)
       .flatMap(pose =>
         Object.entries(
-          playerArt[pose] as Record<string, ArtGrid | readonly ArtGrid[]>
+          playerArt[pose] as Record<
+            'down' | 'left' | 'up',
+            ArtGrid | readonly ArtGrid[]
+          >
         ).flatMap(([facing, art]) =>
           (typeof art[0] === 'string'
             ? [art as ArtGrid]
             : (art as ArtGrid[])
-          ).map((grid, i): [string, ArtGrid] => [
+          ).map((grid, i): [string, 'down' | 'left' | 'up', ArtGrid] => [
             `${pose}.${facing}.${i}`,
+            facing as 'down' | 'left' | 'up',
             grid
           ])
         )
       ),
-    ...liftArt.map((grid, i): [string, ArtGrid] => [`lift.down.${i}`, grid])
+    ...liftArt.map((grid, i): [string, 'down' | 'left' | 'up', ArtGrid] => [
+      `lift.down.${i}`,
+      'down',
+      grid
+    ])
   ];
 
   expect(uprightEntries).toHaveLength(57);
-  for (const [name, base] of uprightEntries) {
+  for (const [name, facing, base] of uprightEntries) {
+    const byHaircut = new Set<string>();
+    const byFacialHair = new Set<string>();
     for (const haircut of haircuts) {
       for (const facialHair of facialHairs) {
         const grid = compositeAppearance(base, { facialHair, haircut });
@@ -270,22 +280,29 @@ test('haircuts and facial hair composite cleanly onto every upright pose', () =>
             );
           }
         }
+        if (facialHair === 'none') {
+          byHaircut.add(grid.join('/'));
+        }
+        if (haircut === 'standard') {
+          byFacialHair.add(grid.join('/'));
+        }
       }
     }
+    // Every upright frame preserves all 8 distinct haircuts (including hold,
+    // lift and header), and every down/left frame preserves all 4 facial-hair
+    // styles while up leaves facial hair off the back of the head.
+    expect(byHaircut.size, `${name} haircuts`).toBe(haircuts.length);
+    expect(byFacialHair.size, `${name} facialHair`).toBe(
+      facing === 'up' ? 1 : facialHairs.length
+    );
   }
 
-  // Every haircut produces a distinct silhouette across down, left and up.
-  for (const facing of ['down', 'left', 'up'] as const) {
-    const grids = new Set(
-      haircuts.map(haircut =>
-        spriteFor(
-          { facing, pose: 'stand', travelled: 0 },
-          { facialHair: 'none', haircut }
-        ).grid.join('/')
-      )
-    );
-    expect(grids.size, facing).toBe(haircuts.length);
-  }
+  // Bald leaves no scalp hair on liftArt[1] (rows 4..8 between the raised arms).
+  const lift1Bald = compositeAppearance(liftArt[1]!, {
+    facialHair: 'none',
+    haircut: 'bald'
+  });
+  expect(lift1Bald.slice(4, 9).join('')).not.toContain('h');
 
   // Facing right mirrors the composited left sprite.
   const custom = { facialHair: 'beard', haircut: 'spiky' } as const;

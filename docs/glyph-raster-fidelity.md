@@ -85,9 +85,9 @@ These comparisons establish glyph shapes and ordinary cell INK/PAPER,
 INVERSE and BRIGHT rendering. They do not establish whole-screen or frame-by-frame
 parity. Full layouts/animation integration remain in #33. The existing browser
 editor still handles caret, selection, composition, scrolling and editing;
-Spectrum mode cursors and lower-screen behaviour remain in #29. The TTF remains
-only for native editor/caret metrics, with visible prompt/input text painted by
-the bitmap renderer.
+Spectrum mode cursors and lower-screen behaviour remain in #29. The subsetted
+WOFF2 web font remains only for native editor/caret metrics, with visible
+prompt/input text painted by the bitmap renderer.
 
 The [name PRINT capture](name-print-fidelity.md) now establishes reachable
 control/token output, runtime UDGs, transparent/contrast colours, OVER and FLASH

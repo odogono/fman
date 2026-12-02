@@ -1,7 +1,7 @@
 @font-face {
   font-family: Spectrum;
-  src: url('./assets/zx-spectrum.ttf') format('truetype');
-  font-display: block;
+  src: url('./assets/zx-spectrum.woff2') format('woff2');
+  font-display: swap;
 }
 
 :root {

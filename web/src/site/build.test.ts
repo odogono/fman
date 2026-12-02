@@ -76,6 +76,30 @@ test('the service worker caches every file of the game the build wrote', async (
   }
   expect(worker).toMatch(/"fman-[\da-f]{16}"/);
   expect(worker).not.toMatch(/\bexport\b/);
+  expect(precache.some(file => file.endsWith('.ttf'))).toBe(false);
+});
+
+test('the built stylesheet serves the Spectrum font as WOFF2 with font-display swap', async () => {
+  const cssFile = precache.find(file => file.endsWith('.css'));
+  expect(cssFile).toBeDefined();
+  const css = await read(cssFile!).text();
+  const faces = [...css.matchAll(/@font-face\s*{([^}]*)}/g)]
+    .map(match => match[1]!)
+    .filter(body => /font-family:\s*["']?Spectrum["']?\s*(?:;|$)/.test(body));
+  expect(faces).toHaveLength(1);
+  const face = faces[0]!;
+  expect(face).toMatch(/format\(["']?woff2["']?\)/);
+  expect(face).toMatch(/font-display:\s*swap\b/);
+  expect(face).not.toContain('.ttf');
+  const url = /url\(\s*["']?([^"')]+?)["']?\s*\)/.exec(face)?.[1];
+  expect(url).toBeDefined();
+  if (url!.startsWith('data:')) {
+    expect(url).toStartWith('data:font/woff2;base64,');
+  } else {
+    const relative = url!.replace(/^\/fman\/|^\.\//, '');
+    expect(relative.endsWith('.woff2')).toBe(true);
+    expect(precache).toContain(relative);
+  }
 });
 
 test('a changed build names a new cache, so players get the update', async () => {

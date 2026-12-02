@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { cupArt, shadowArt } from '../assets/clip-sprites';
-import { ballSprite, spriteFor, statusSprite } from '../clip-sprites';
+import { cupArt, playerArt, shadowArt } from '../assets/clip-sprites';
+import { ballSprite, looksFor, spriteFor, statusSprite } from '../clip-sprites';
 import {
   kickOffFrame,
   pitchLength,
@@ -128,8 +128,9 @@ test('the cup is drawn just in front of whoever holds it', () => {
   });
   const drawn = createFrameSprites().layers(frame, sides, ground).flat();
   const cup = drawn.findIndex(s => s.grid === cupArt);
+  const holderLooks = looksFor(sides.attack.players[0]!.label, 0);
   const held = drawn.findIndex(
-    s => !s.flat && s.grid === spriteFor(holder).grid
+    s => !s.flat && s.grid === spriteFor(holder, holderLooks).grid
   );
   const behind = drawn.findIndex(s => !s.flat && s.z === centre.y + 0.5);
   expect(cup).toBeGreaterThan(held);
@@ -247,5 +248,52 @@ test('crowdLayers and pitchLayers match the combined layers in draw sequence and
     expect(
       combined[i]!.filter(s => !crowdSet.has(s)).map(billboardKey)
     ).toEqual(pitch[i]!.map(billboardKey));
+  }
+});
+
+test('upright players wear their composited appearance while horizontal poses and crowd stay on the base silhouette', () => {
+  // Find a player name whose appearance is not standard + clean-shaven.
+  const label = Array.from({ length: 100 }, (_, i) => `Custom ${i}`).find(
+    name => {
+      const looks = looksFor(name, 0);
+      return looks.haircut !== 'standard' || looks.facialHair !== 'none';
+    }
+  )!;
+  const looks = looksFor(label, 0);
+  const customSides = {
+    ...sides,
+    attack: {
+      ...sides.attack,
+      players: [{ label, line: 'attack' as const }]
+    }
+  };
+  const standing = player({ facing: 'down', pose: 'stand' });
+  const diving = player({ facing: 'left', pose: 'dive' });
+  const standSprite = pitchSprites(
+    frameOf({ players: [standing] }),
+    customSides
+  ).find(s => !s.flat && 's' in s.palette)!;
+  expect(standSprite.grid).toBe(spriteFor(standing, looks).grid);
+  expect(standSprite.grid).not.toBe(playerArt.stand.down);
+
+  const diveSprite = pitchSprites(
+    frameOf({ players: [diving] }),
+    customSides
+  ).find(s => !s.flat && 's' in s.palette)!;
+  expect(diveSprite.grid).toBe(playerArt.dive.left);
+
+  // Crowd fans use base stand/celebrate head rows rather than composited cuts.
+  const baseFanHeads = new Set([
+    playerArt.stand.down[0]!,
+    playerArt.stand.left[0]!,
+    playerArt.stand.up[0]!
+  ]);
+  const crowdSprites = createFrameSprites()
+    .layers(kickOff, sides, ground)
+    .flat()
+    .filter(s => !s.flat && (s.z < -2 || s.x < -2 || s.x > pitchWidth + 2));
+  expect(crowdSprites.length).toBeGreaterThan(0);
+  for (const fan of crowdSprites) {
+    expect(baseFanHeads.has(fan.grid[0]!)).toBe(true);
   }
 });

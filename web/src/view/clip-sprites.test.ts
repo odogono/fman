@@ -3,7 +3,9 @@ import { expect, test } from 'bun:test';
 import {
   artColours,
   ballArt,
+  liftArt,
   playerArt,
+  slumpArt,
   statusArt,
   type ArtGrid
 } from './assets/clip-sprites';
@@ -12,12 +14,19 @@ import {
   artPixelSize,
   ballHeld,
   ballLiftMetres,
+  compositeAppearance,
+  facialHairs,
+  hairColours,
+  haircuts,
   kitColours,
   looksFor,
+  playerPalette,
   rasterise,
-  spriteFor
+  skinTones,
+  spriteFor,
+  uprightPoses
 } from './clip-sprites';
-import { headHeight } from './clips';
+import { headHeight, type Pose } from './clips';
 
 const everyGrid = (): [string, ArtGrid][] => [
   ...Object.entries(playerArt).flatMap(([pose, facings]) =>
@@ -100,10 +109,35 @@ test('the run cycles through four frames each way: two strides', () => {
 
 test('a player looks the same in every clip, picked by their name', () => {
   expect(looksFor('J. Smith', 3)).toEqual(looksFor('J. Smith', 7));
-  const many = new Set(
-    Array.from({ length: 40 }, (_, i) => looksFor(`Player ${i}`, 0).skin)
+  // Unnamed players fall back deterministically to `#place`.
+  expect(looksFor('', 4)).toEqual(looksFor('#4', 0));
+  expect(looksFor('', 4)).toEqual(looksFor('', 4));
+
+  const sample = Array.from({ length: 400 }, (_, i) =>
+    looksFor(`Player ${i}`, 0)
   );
-  expect(many.size).toBeGreaterThan(1);
+  expect(new Set(sample.map(l => l.skin)).size).toBe(skinTones.length);
+  expect(skinTones).toHaveLength(4);
+  expect(new Set(sample.map(l => l.hair)).size).toBe(hairColours.length);
+  expect(hairColours).toHaveLength(6);
+  expect(new Set(sample.map(l => l.haircut)).size).toBe(haircuts.length);
+  expect(haircuts.length).toBeGreaterThanOrEqual(6);
+  expect(haircuts.length).toBeLessThanOrEqual(8);
+  expect(new Set(sample.map(l => l.facialHair)).size).toBe(facialHairs.length);
+  expect(facialHairs).toHaveLength(4);
+
+  // Clean-shaven is weighted around ~65%.
+  const cleanRatio =
+    sample.filter(l => l.facialHair === 'none').length / sample.length;
+  expect(cleanRatio).toBeGreaterThan(0.55);
+  expect(cleanRatio).toBeLessThan(0.75);
+
+  // Even bald players keep a real hair colour for facial hair.
+  const baldWithBeard = sample.find(
+    l => l.haircut === 'bald' && l.facialHair !== 'none'
+  );
+  expect(baldWithBeard).toBeDefined();
+  expect(hairColours as readonly string[]).toContain(baldWithBeard!.hair);
 });
 
 test('facing right draws the left art mirrored, and a runner strides as they go', () => {
@@ -194,5 +228,164 @@ test('a celebrating run strides as a run, and a jump crouches then leaps', () =>
         spriteFor({ facing, pose: 'jump', poseFrame, travelled: 0 }).grid
       ).toBe(grid)
     );
+  }
+});
+
+test('haircuts and facial hair composite cleanly onto every upright pose', () => {
+  const palette = new Set<string>(artColours);
+  const uprightEntries: [string, 'down' | 'left' | 'up', ArtGrid][] = [
+    ...Array.from(uprightPoses)
+      .filter((p): p is keyof typeof playerArt => p in playerArt)
+      .flatMap(pose =>
+        Object.entries(
+          playerArt[pose] as Record<
+            'down' | 'left' | 'up',
+            ArtGrid | readonly ArtGrid[]
+          >
+        ).flatMap(([facing, art]) =>
+          (typeof art[0] === 'string'
+            ? [art as ArtGrid]
+            : (art as ArtGrid[])
+          ).map((grid, i): [string, 'down' | 'left' | 'up', ArtGrid] => [
+            `${pose}.${facing}.${i}`,
+            facing as 'down' | 'left' | 'up',
+            grid
+          ])
+        )
+      ),
+    ...liftArt.map((grid, i): [string, 'down' | 'left' | 'up', ArtGrid] => [
+      `lift.down.${i}`,
+      'down',
+      grid
+    ])
+  ];
+
+  expect(uprightEntries).toHaveLength(57);
+  for (const [name, facing, base] of uprightEntries) {
+    const byHaircut = new Set<string>();
+    const byFacialHair = new Set<string>();
+    for (const haircut of haircuts) {
+      for (const facialHair of facialHairs) {
+        const grid = compositeAppearance(base, { facialHair, haircut });
+        expect(grid.length, `${name} ${haircut}/${facialHair}`).toBe(
+          base.length
+        );
+        for (const row of grid) {
+          expect(row.length, `${name} ${haircut}/${facialHair}`).toBe(
+            base[0]!.length
+          );
+          for (const ch of row) {
+            expect(palette.has(ch), `${name} ${haircut}/${facialHair}`).toBe(
+              true
+            );
+          }
+        }
+        if (facialHair === 'none') {
+          byHaircut.add(grid.join('/'));
+        }
+        if (haircut === 'standard') {
+          byFacialHair.add(grid.join('/'));
+        }
+      }
+    }
+    // Every upright frame preserves all 8 distinct haircuts (including hold,
+    // lift and header), and every down/left frame preserves all 4 facial-hair
+    // styles while up leaves facial hair off the back of the head.
+    expect(byHaircut.size, `${name} haircuts`).toBe(haircuts.length);
+    expect(byFacialHair.size, `${name} facialHair`).toBe(
+      facing === 'up' ? 1 : facialHairs.length
+    );
+  }
+
+  // Bald leaves no scalp hair on liftArt[1] (rows 4..8 between the raised arms).
+  const lift1Bald = compositeAppearance(liftArt[1]!, {
+    facialHair: 'none',
+    haircut: 'bald'
+  });
+  expect(lift1Bald.slice(4, 9).join('')).not.toContain('h');
+
+  // Facing right mirrors the composited left sprite.
+  const custom = { facialHair: 'beard', haircut: 'spiky' } as const;
+  const left = spriteFor(
+    { facing: 'left', pose: 'stand', travelled: 0 },
+    custom
+  );
+  const right = spriteFor(
+    { facing: 'right', pose: 'stand', travelled: 0 },
+    custom
+  );
+  expect(right.grid).toBe(left.grid);
+  expect([left.mirrored, right.mirrored]).toEqual([false, true]);
+
+  // Facial hair shows on down and left, never on up, and renders even on bald.
+  for (const facing of ['down', 'left'] as const) {
+    const grids = new Set(
+      facialHairs.map(facialHair =>
+        spriteFor(
+          { facing, pose: 'stand', travelled: 0 },
+          { facialHair, haircut: 'standard' }
+        ).grid.join('/')
+      )
+    );
+    expect(grids.size, facing).toBe(facialHairs.length);
+
+    const baldClean = spriteFor(
+      { facing, pose: 'stand', travelled: 0 },
+      { facialHair: 'none', haircut: 'bald' }
+    ).grid;
+    const baldBeard = spriteFor(
+      { facing, pose: 'stand', travelled: 0 },
+      { facialHair: 'beard', haircut: 'bald' }
+    ).grid;
+    expect(baldClean.join('')).not.toContain('h');
+    expect(baldBeard.join('')).toContain('h');
+    // Hair colour still drives the `h` channel in the palette.
+    expect(
+      playerPalette('#d70000', { hair: '#b84a1e', skin: '#f2c9a0' }).h
+    ).toBe('#b84a1e');
+  }
+  const backClean = spriteFor(
+    { facing: 'up', pose: 'stand', travelled: 0 },
+    { facialHair: 'none', haircut: 'bald' }
+  ).grid;
+  const backBeard = spriteFor(
+    { facing: 'up', pose: 'stand', travelled: 0 },
+    { facialHair: 'beard', haircut: 'bald' }
+  ).grid;
+  expect(backBeard).toBe(backClean);
+  expect(backBeard.join('')).not.toContain('h');
+});
+
+test('lying and diving poses keep the base silhouette without compositing', () => {
+  const custom = { facialHair: 'beard', haircut: 'afro' } as const;
+  const horizontal: readonly {
+    facing: 'down' | 'left' | 'right' | 'up';
+    pose: Pose;
+    poseFrame?: number;
+  }[] = [
+    { facing: 'left', pose: 'dive' },
+    { facing: 'right', pose: 'dive' },
+    { facing: 'left', pose: 'tackle', poseFrame: 0 },
+    { facing: 'left', pose: 'tackle', poseFrame: 1 },
+    { facing: 'left', pose: 'fall', poseFrame: 0 },
+    { facing: 'left', pose: 'fall', poseFrame: 1 },
+    { facing: 'left', pose: 'getup', poseFrame: 0 },
+    { facing: 'left', pose: 'getup', poseFrame: 1 },
+    { facing: 'down', pose: 'slide' },
+    { facing: 'left', pose: 'slide' },
+    { facing: 'up', pose: 'slide' },
+    { facing: 'down', pose: 'slump', poseFrame: 0 },
+    { facing: 'down', pose: 'slump', poseFrame: 1 }
+  ];
+  for (const sample of horizontal) {
+    const base = spriteFor({ ...sample, travelled: 0 });
+    const withLooks = spriteFor({ ...sample, travelled: 0 }, custom);
+    expect(withLooks.grid, `${sample.pose}.${sample.facing}`).toBe(base.grid);
+    expect(withLooks.mirrored, `${sample.pose}.${sample.facing}`).toBe(
+      base.mirrored
+    );
+  }
+  for (const grid of slumpArt) {
+    expect(compositeAppearance(grid, custom)).toBe(grid);
   }
 });

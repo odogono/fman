@@ -1953,3 +1953,536 @@ export const cupArt: ArtGrid = [
   '.........oeeeeeeeeeeeeeeeeeeeeeeeo.........',
   '.........ooooooooooooooooooooooooo.........'
 ];
+
+/** The haircuts composited onto upright player poses (#328). */
+export const haircuts = [
+  'standard',
+  'short',
+  'bald',
+  'receding',
+  'spiky',
+  'afro',
+  'long',
+  'parted'
+] as const;
+export type Haircut = (typeof haircuts)[number];
+
+/** The facial-hair styles composited onto upright down/left poses (#328). */
+export const facialHairs = ['none', 'moustache', 'beard', 'goatee'] as const;
+export type FacialHair = (typeof facialHairs)[number];
+
+/**
+ * Haircut overlay grids in canonical head coordinates (`14×12` for down/up,
+ * `12×11` for left, matching `stand`). Cell tokens:
+ *   ` `  pass-through (keep base pixel)
+ *   `.`  trim head (`h` or `o` -> `.`)
+ *   `o`  outline (`o` onto `.`, `h`, `o`)
+ *   `h`  hair (`h` onto `.`, `h`, `o`)
+ *   `O`  drape outline (`o` onto `.`, `h`, `o`, `s`)
+ *   `H`  drape hair (`h` onto `.`, `h`, `o`, `s`)
+ *   `f`  expose skin (`f` onto `h` only)
+ */
+export const haircutArt: Readonly<
+  Record<Exclude<Haircut, 'standard'>, Readonly<Record<ArtFacing, ArtGrid>>>
+> = {
+  afro: {
+    down: [
+      '..oooooooooo..',
+      '.ohhhhhhhhhho.',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohh        hho',
+      'oh          ho',
+      '.oo        oo.'
+    ],
+    left: [
+      '..oooooooo..',
+      '.ohhhhhhhho.',
+      'ohhhhhhhhhho',
+      'ohhhhhhhhhho',
+      'ohhhhhhhhhho',
+      'oh         o',
+      '            ',
+      '          ho',
+      '          ho',
+      '          oo'
+    ],
+    up: [
+      '..oooooooooo..',
+      '.ohhhhhhhhhho.',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      'ohhhhhhhhhhhho',
+      '.ohhhhhhhhhho.',
+      '..ohhhhhhhho..'
+    ]
+  },
+  bald: {
+    down: [
+      '..............',
+      '....oooooo....',
+      '..ooffffffoo..',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  '
+    ],
+    left: [
+      '............',
+      '...oooooo...',
+      '.ooffffffoo.',
+      '.offffffffo.',
+      '.offffffffo.',
+      '  ffffffffo.',
+      '  ffffffffo.',
+      '  ffffffff  ',
+      '  ffffffff  '
+    ],
+    up: [
+      '..............',
+      '....oooooo....',
+      '..ooffffffoo..',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  '
+    ]
+  },
+  long: {
+    down: [
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      'OHH        HHO',
+      'OHH        HHO',
+      'OHH        HHO',
+      'OHHO      OHHO',
+      '.OHHO    OHHO.',
+      ' OOO      OOO '
+    ],
+    left: [
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '         HHO',
+      '         HHO',
+      '       HHHHO',
+      '      OHHHHO',
+      '      OOOOOO'
+    ],
+    up: [
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      ' OHHHHHHHHHHO ',
+      ' OHHHHHHHHHHO ',
+      ' OHHHHHHHHHHO ',
+      ' OOHHHHHHHHOO ',
+      '  OOOOOOOOOO  '
+    ]
+  },
+  parted: {
+    down: [
+      '....oooooo....',
+      '..oohhhhhhoo..',
+      '   hhfhhhhh   ',
+      '   hhfhhhhhh  ',
+      '   hfhhhhhhh  ',
+      '  hffhhhhhhh  ',
+      '  hfffffhhhh  '
+    ],
+    left: [
+      '...ooooo....',
+      '.oohhhhhhoo.',
+      'ohhhhhhhhhho',
+      'ohhhhhhhhhho',
+      '.ooffhhhhhho',
+      '  fffhhhhh  '
+    ],
+    up: [
+      '....oooooo....',
+      '..oohhhhhhoo..',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '    ffffff    '
+    ]
+  },
+  receding: {
+    down: [
+      '..............',
+      '....oooooo....',
+      '..ooffffffoo..',
+      '   ffffffff   ',
+      '     ffff     ',
+      '     ffff     ',
+      '   ffffffff   '
+    ],
+    left: [
+      '............',
+      '...oooooo...',
+      '.ooffffhhho.',
+      '.offfffhhho.',
+      '.offfffhhho.',
+      '  ffffhhhho.',
+      '  ffffhhhho.'
+    ],
+    up: [
+      '..............',
+      '....oooooo....',
+      '..oohffffhoo..',
+      '    ffffff    ',
+      '    ffffff    ',
+      '     ffff     '
+    ]
+  },
+  short: {
+    down: [
+      '..............',
+      '....oooooo....',
+      '..oohhhhhhoo..',
+      '              ',
+      '              ',
+      '   ffffffff   ',
+      '  ffffffffff  ',
+      '  ffffffffff  '
+    ],
+    left: [
+      '............',
+      '...oooooo...',
+      '.oohhhhhhoo.',
+      '.ohhhhhhhho.',
+      '.offhhhhhho.',
+      '  fffhhhhho.',
+      '  fffffhhho.',
+      '  fffffffh  ',
+      '  ffffffff  '
+    ],
+    up: [
+      '..............',
+      '....oooooo....',
+      '..oohhhhhhoo..',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '  ff      ff  ',
+      '  ffffffffff  ',
+      '  ffffffffff  '
+    ]
+  },
+  spiky: {
+    down: [
+      '..o..o..o..o..',
+      '.ohoohoohooho.',
+      '.ohhhhhhhhhho.',
+      '              ',
+      '              ',
+      '    f    f    ',
+      '   ffffffff   '
+    ],
+    left: ['.o..o..o..o.', 'ohoohoohooho', '.ohhhhhhhho.'],
+    up: [
+      '..o..o..o..o..',
+      '.ohoohoohooho.',
+      '.ohhhhhhhhhho.',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '    f ff f    '
+    ]
+  }
+};
+
+/**
+ * Facial-hair overlays in canonical head coordinates (`down` and `left` only).
+ * Every `h` paints hair onto skin (`f`) pixels only; spaces pass through.
+ */
+export const facialHairArt: Readonly<
+  Record<
+    Exclude<FacialHair, 'none'>,
+    Readonly<Record<'down' | 'left', ArtGrid>>
+  >
+> = {
+  beard: {
+    down: [
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '   h      h   ',
+      '    hhhhhh    ',
+      '     hhhh     '
+    ],
+    left: [
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '      h     ',
+      '  hhhhh     ',
+      '   hhhh     '
+    ]
+  },
+  goatee: {
+    down: [
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '      hh      ',
+      '      hh      '
+    ],
+    left: [
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '  hh        ',
+      '   hh       '
+    ]
+  },
+  moustache: {
+    down: [
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '              ',
+      '    hhhhhh    '
+    ],
+    left: [
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '            ',
+      '  hhh       '
+    ]
+  }
+};
+
+/** Where an upright pose's head sits, and what clip bounds protect arms or ball. */
+export type HeadAnchor = Readonly<{
+  clipLeft?: number;
+  clipRight?: number;
+  clipTop?: number;
+  faceX?: number;
+  faceY?: number;
+  facing: ArtFacing;
+  x: number;
+  y: number;
+}>;
+
+/**
+ * Head anchor for every upright pose grid (`stand`, `run`, `cheer`,
+ * `celebrate`, `kick`, `head`, `header`, `jump`, `hold`, `lift`). Lying and
+ * diving poses (`dive`, `tackle`, `fall`, `getup`, `slide`, `slump`) are left
+ * out and keep the base silhouette.
+ */
+export const uprightHeads: ReadonlyMap<ArtGrid, HeadAnchor> = new Map<
+  ArtGrid,
+  HeadAnchor
+>([
+  [playerArt.stand.down, { facing: 'down', x: 0, y: 0 }],
+  [playerArt.stand.left, { facing: 'left', x: 0, y: 0 }],
+  [playerArt.stand.up, { facing: 'up', x: 0, y: 0 }],
+  [playerArt.run.down[0]!, { facing: 'down', x: 1, y: 0 }],
+  [playerArt.run.down[1]!, { facing: 'down', x: 0, y: 0 }],
+  [playerArt.run.down[2]!, { facing: 'down', x: 1, y: 0 }],
+  [playerArt.run.down[3]!, { facing: 'down', x: 0, y: 0 }],
+  [playerArt.run.left[0]!, { facing: 'left', x: 1, y: 0 }],
+  [playerArt.run.left[1]!, { facing: 'left', x: 0, y: 0 }],
+  [playerArt.run.left[2]!, { facing: 'left', x: 1, y: 0 }],
+  [playerArt.run.left[3]!, { faceY: 1, facing: 'left', x: 1, y: 0 }],
+  [playerArt.run.up[0]!, { facing: 'up', x: 2, y: 0 }],
+  [playerArt.run.up[1]!, { facing: 'up', x: 0, y: 0 }],
+  [playerArt.run.up[2]!, { facing: 'up', x: 1, y: 0 }],
+  [playerArt.run.up[3]!, { facing: 'up', x: 0, y: 0 }],
+  [
+    playerArt.cheer.down[0]!,
+    { clipLeft: 4, clipRight: 13, faceY: 0, facing: 'down', x: 2, y: 2 }
+  ],
+  [
+    playerArt.cheer.down[1]!,
+    { clipLeft: 4, clipRight: 13, faceY: 0, facing: 'down', x: 2, y: 1 }
+  ],
+  [
+    playerArt.cheer.down[2]!,
+    { clipLeft: 3, clipRight: 12, faceY: 0, facing: 'down', x: 1, y: 2 }
+  ],
+  [
+    playerArt.cheer.down[3]!,
+    { clipLeft: 4, clipRight: 13, faceY: 0, facing: 'down', x: 2, y: 2 }
+  ],
+  [
+    playerArt.cheer.left[0]!,
+    { clipLeft: 3, clipRight: 14, faceY: 2, facing: 'left', x: 2, y: 1 }
+  ],
+  [
+    playerArt.cheer.left[1]!,
+    { clipLeft: 3, clipRight: 14, faceY: 2, facing: 'left', x: 2, y: 1 }
+  ],
+  [
+    playerArt.cheer.left[2]!,
+    { clipLeft: 4, clipRight: 15, faceY: 2, facing: 'left', x: 3, y: 1 }
+  ],
+  [
+    playerArt.cheer.left[3]!,
+    { clipLeft: 4, clipRight: 15, faceY: 2, facing: 'left', x: 3, y: 1 }
+  ],
+  [
+    playerArt.cheer.up[0]!,
+    { clipLeft: 4, clipRight: 13, facing: 'up', x: 1, y: 0 }
+  ],
+  [
+    playerArt.cheer.up[1]!,
+    { clipLeft: 4, clipRight: 13, facing: 'up', x: 1, y: 0 }
+  ],
+  [
+    playerArt.cheer.up[2]!,
+    { clipLeft: 3, clipRight: 12, facing: 'up', x: 1, y: 0 }
+  ],
+  [
+    playerArt.cheer.up[3]!,
+    { clipLeft: 4, clipRight: 13, facing: 'up', x: 1, y: 0 }
+  ],
+  [
+    playerArt.celebrate.down,
+    { clipLeft: 3, clipRight: 15, faceY: -1, facing: 'down', x: 2, y: 0 }
+  ],
+  [
+    playerArt.celebrate.left,
+    { clipRight: 10, faceY: -1, facing: 'left', x: 0, y: 0 }
+  ],
+  [
+    playerArt.celebrate.up,
+    { clipLeft: 3, clipRight: 15, facing: 'up', x: 2, y: 0 }
+  ],
+  [playerArt.kick.down, { faceY: -1, facing: 'down', x: 3, y: 0 }],
+  [playerArt.kick.left, { facing: 'left', x: 1, y: 0 }],
+  [playerArt.kick.up, { facing: 'up', x: 2, y: 0 }],
+  [
+    playerArt.head.down,
+    { clipLeft: 4, clipRight: 12, faceY: -1, facing: 'down', x: 1, y: 0 }
+  ],
+  [playerArt.head.left, { facing: 'left', x: 0, y: 0 }],
+  [playerArt.head.up, { clipLeft: 4, clipRight: 12, facing: 'up', x: 1, y: 0 }],
+  [playerArt.header.down[0]!, { facing: 'down', x: 1, y: 0 }],
+  [
+    playerArt.header.down[1]!,
+    { clipLeft: 6, faceX: 2, faceY: -3, facing: 'down', x: 5, y: 0 }
+  ],
+  [playerArt.header.down[2]!, { faceY: 1, facing: 'down', x: 1, y: 0 }],
+  [playerArt.header.left[0]!, { facing: 'left', x: 0, y: 0 }],
+  [playerArt.header.left[1]!, { facing: 'left', x: 3, y: 0 }],
+  [
+    playerArt.header.left[2]!,
+    { faceX: 2, faceY: 1, facing: 'left', x: 1, y: 0 }
+  ],
+  [playerArt.header.up[0]!, { facing: 'up', x: 0, y: 0 }],
+  [playerArt.header.up[1]!, { facing: 'up', x: 0, y: 0 }],
+  [playerArt.header.up[2]!, { facing: 'up', x: 0, y: 0 }],
+  [playerArt.jump.down[0]!, { faceY: -1, facing: 'down', x: 1, y: 0 }],
+  [
+    playerArt.jump.down[1]!,
+    { clipLeft: 4, faceY: -1, facing: 'down', x: 1, y: 0 }
+  ],
+  [playerArt.jump.left[0]!, { facing: 'left', x: 0, y: 0 }],
+  [playerArt.jump.left[1]!, { clipLeft: 4, facing: 'left', x: 3, y: 0 }],
+  [playerArt.jump.up[0]!, { facing: 'up', x: 1, y: 0 }],
+  [playerArt.jump.up[1]!, { clipRight: 12, facing: 'up', x: 0, y: 0 }],
+  [
+    playerArt.hold.down,
+    {
+      clipLeft: 3,
+      clipRight: 11,
+      clipTop: 6,
+      faceY: 3,
+      facing: 'down',
+      x: 0,
+      y: 4
+    }
+  ],
+  [playerArt.hold.left, { clipTop: 5, faceY: 3, facing: 'left', x: 0, y: 4 }],
+  [
+    playerArt.hold.up,
+    { clipLeft: 3, clipRight: 12, clipTop: 6, facing: 'up', x: 1, y: 3 }
+  ],
+  [liftArt[0]!, { faceY: 1, facing: 'down', x: 0, y: 0 }],
+  [
+    liftArt[1]!,
+    {
+      clipLeft: 3,
+      clipRight: 14,
+      clipTop: 4,
+      faceY: 2,
+      facing: 'down',
+      x: 2,
+      y: 1
+    }
+  ],
+  [
+    liftArt[2]!,
+    {
+      clipLeft: 3,
+      clipRight: 11,
+      clipTop: 5,
+      faceY: 4,
+      facing: 'down',
+      x: 0,
+      y: 4
+    }
+  ]
+]);

@@ -31,6 +31,17 @@ const paletteKey = (palette: ArtPalette) => {
 };
 
 /**
+ * Cache key for one rasterised sprite in the billboard atlas: the composited
+ * grid (carrying pose, haircut and facial hair), its palette (kit, skin tone
+ * and hair colour), and whether it is mirrored.
+ */
+export const atlasKey = (
+  grid: ArtGrid,
+  palette: ArtPalette,
+  mirrored: boolean
+) => `${grid.join('/')}|${paletteKey(palette)}|${mirrored}`;
+
+/**
  * Each grid and palette, rasterised once into a shared texture. When it
  * fills, it starts over empty, and counts another generation.
  */
@@ -72,7 +83,7 @@ export const createAtlas = (gl: OGLRenderingContext, size = atlasSize) => {
     if (cached) {
       return cached;
     }
-    const key = `${grid.join('/')}|${paletteKey(palette)}|${mirrored}`;
+    const key = atlasKey(grid, palette, mirrored);
     let found = rects.get(key);
     if (!found) {
       const { data, height, width } = rasterise(grid, palette, mirrored);

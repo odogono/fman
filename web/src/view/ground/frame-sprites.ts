@@ -146,7 +146,7 @@ export const pitchSprites = (
     const side = sides[player.side];
     const place = places[i]!;
     const looks = looksFor(side.players[place]?.label ?? '', place);
-    const sprite = spriteFor(player);
+    const sprite = spriteFor(player, looks);
     const shirt = player.keeper ? side.keeper : side.kit;
     sprites.push({
       grid: sprite.grid,

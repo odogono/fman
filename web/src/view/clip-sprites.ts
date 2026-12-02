@@ -1,16 +1,27 @@
 import {
   ballArt,
+  facialHairArt,
+  facialHairs,
+  haircutArt,
+  haircuts,
   liftArt,
   playerArt,
   slumpArt,
   statusArt,
-  type ArtGrid
+  uprightHeads,
+  type ArtGrid,
+  type FacialHair,
+  type Haircut,
+  type HeadAnchor
 } from './assets/clip-sprites';
 import { hashSeed, type FramePlayer, type Pose } from './clips';
 
 // How the sprite highlights' artwork (#146) is picked and coloured for a
 // player in a frame: the pose's grid for their facing, tinted by kit, with
-// skin and hair from their name. Nothing here touches the canvas.
+// appearance (skin tone, hair colour, haircut and facial hair) derived from
+// their name (#328). Nothing here touches the canvas.
+
+export { facialHairs, haircuts, type FacialHair, type Haircut };
 
 /** One art pixel covers about this much pitch, so a player stands about 2 m. */
 export const artPixelMetres = 0.09;
@@ -28,20 +39,65 @@ const spinMetres = 0.4;
 export const artPixelSize = (metresToCss: number, ratio: number) =>
   Math.max(1, Math.round(metresToCss * ratio * artPixelMetres));
 
-const skinTones = ['#f2c9a0', '#e0ac7e', '#b9835a', '#7a4e32'] as const;
-const hairColours = ['#4a2c1a', '#2a1d14', '#a8742a', '#d9b25a'] as const;
+export const skinTones = ['#f2c9a0', '#e0ac7e', '#b9835a', '#7a4e32'] as const;
+/** Dark brown, black, light brown, blonde, ginger/auburn and grey/silver. */
+export const hairColours = [
+  '#4a2c1a',
+  '#2a1d14',
+  '#a8742a',
+  '#d9b25a',
+  '#b84a1e',
+  '#9da3a8'
+] as const;
 
-export type Looks = Readonly<{ hair: string; skin: string }>;
+export type Looks = Readonly<{
+  facialHair: FacialHair;
+  hair: string;
+  haircut: Haircut;
+  skin: string;
+}>;
+
+/** Upright poses that receive haircut and facial-hair compositing (#328). */
+export const uprightPoses: ReadonlySet<Pose> = new Set<Pose>([
+  'celebrate',
+  'cheer',
+  'head',
+  'header',
+  'hold',
+  'jump',
+  'kick',
+  'lift',
+  'run',
+  'stand'
+]);
+
+/** 32-bit avalanche mix so short sequential names distribute evenly across traits. */
+const mix = (n: number) => {
+  let h = n >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7f_eb_35_2d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x84_6c_a6_8b);
+  h ^= h >>> 16;
+  return h >>> 0;
+};
+
+/** Weighted facial-hair draw: ~65% clean-shaven, ~35% split across the three styles. */
+const facialHairFor = (roll: number): FacialHair =>
+  roll < 65 ? 'none' : roll < 77 ? 'moustache' : roll < 89 ? 'beard' : 'goatee';
 
 /**
- * A player's skin and hair, picked by a hash of their name so they look the
- * same in every clip; an unnamed player by their place in the side.
+ * A player's appearance (skin tone, hair colour, haircut and facial hair),
+ * picked deterministically by a hash of their name so they look the same in
+ * every clip and portrait; an unnamed player falls back to `#place`.
  */
 export const looksFor = (label: string, place: number): Looks => {
-  const hash = hashSeed(label || `#${place}`);
+  const seed = label || `#${place}`;
   return {
-    hair: hairColours[(hash >>> 8) % hairColours.length]!,
-    skin: skinTones[hash % skinTones.length]!
+    facialHair: facialHairFor(mix(hashSeed(`${seed}|face`)) % 100),
+    hair: hairColours[mix(hashSeed(`${seed}|hair`)) % hairColours.length]!,
+    haircut: haircuts[mix(hashSeed(`${seed}|cut`)) % haircuts.length]!,
+    skin: skinTones[mix(hashSeed(seed)) % skinTones.length]!
   };
 };
 
@@ -76,7 +132,10 @@ export type ArtPalette = Readonly<Record<string, string>>;
 
 const playerPalettes = new Map<string, ArtPalette>();
 
-export const playerPalette = (shirt: string, looks: Looks): ArtPalette => {
+export const playerPalette = (
+  shirt: string,
+  looks: Pick<Looks, 'hair' | 'skin'>
+): ArtPalette => {
   const key = `${shirt}|${looks.skin}|${looks.hair}`;
   let palette = playerPalettes.get(key);
   if (!palette) {
@@ -116,13 +175,174 @@ export type Sprite = Readonly<{ grid: ArtGrid; mirrored: boolean }>;
 const cell = (x: number, y: number, step: number) =>
   Math.floor(x / step) + Math.floor(y / step);
 
+const applyHaircut = (
+  rows: string[][],
+  overlay: ArtGrid,
+  anchor: HeadAnchor,
+  bald: boolean
+) => {
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  const minY = anchor.clipTop ?? 0;
+  const minX = anchor.clipLeft ?? 0;
+  const maxX = anchor.clipRight ?? width;
+  for (let dy = 0; dy < overlay.length; dy++) {
+    const y = anchor.y + dy;
+    if (y < minY || y >= height) {
+      continue;
+    }
+    const src = overlay[dy]!;
+    const dst = rows[y]!;
+    for (let dx = 0; dx < src.length; dx++) {
+      const x = anchor.x + dx;
+      if (x < minX || x >= maxX) {
+        continue;
+      }
+      const token = src[dx]!;
+      if (token === ' ') {
+        continue;
+      }
+      const base = dst[x]!;
+      switch (token) {
+        case '.': {
+          if (base === 'h' || base === 'o') {
+            dst[x] = '.';
+          }
+          break;
+        }
+        case 'o': {
+          if (base === '.' || base === 'h' || base === 'o') {
+            dst[x] = 'o';
+          }
+          break;
+        }
+        case 'h': {
+          if (base === '.' || base === 'h' || base === 'o') {
+            dst[x] = 'h';
+          }
+          break;
+        }
+        case 'O': {
+          if (base === '.' || base === 'h' || base === 'o' || base === 's') {
+            dst[x] = 'o';
+          }
+          break;
+        }
+        case 'H': {
+          if (base === '.' || base === 'h' || base === 'o' || base === 's') {
+            dst[x] = 'h';
+          }
+          break;
+        }
+        case 'f': {
+          if (base === 'h') {
+            dst[x] = 'f';
+          }
+          break;
+        }
+      }
+    }
+  }
+  // Ensure bald never leaves a stray hair pixel inside the head corridor
+  // on poses whose crown sits slightly lower or shifted (such as hold or lift).
+  if (bald) {
+    const endY = Math.min(height, anchor.y + 11);
+    const startX = Math.max(minX, anchor.x);
+    const endX = Math.min(
+      maxX,
+      anchor.x + (anchor.facing === 'left' ? 12 : 14)
+    );
+    for (let y = Math.max(minY, anchor.y); y < endY; y++) {
+      const dst = rows[y]!;
+      for (let x = startX; x < endX; x++) {
+        if (dst[x] === 'h') {
+          dst[x] = 'f';
+        }
+      }
+    }
+  }
+};
+
+const applyFacialHair = (
+  rows: string[][],
+  overlay: ArtGrid,
+  anchor: HeadAnchor
+) => {
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  const minY = anchor.clipTop ?? 0;
+  const minX = anchor.clipLeft ?? 0;
+  const maxX = anchor.clipRight ?? width;
+  const ox = anchor.faceX ?? anchor.x;
+  const oy = anchor.faceY ?? anchor.y;
+  for (let dy = 0; dy < overlay.length; dy++) {
+    const y = oy + dy;
+    if (y < minY || y >= height) {
+      continue;
+    }
+    const src = overlay[dy]!;
+    const dst = rows[y]!;
+    for (let dx = 0; dx < src.length; dx++) {
+      const x = ox + dx;
+      if (x < minX || x >= maxX) {
+        continue;
+      }
+      if (src[dx] === 'h' && dst[x] === 'f') {
+        dst[x] = 'h';
+      }
+    }
+  }
+};
+
+const compositedCache = new WeakMap<ArtGrid, Map<string, ArtGrid>>();
+
 /**
- * The art for a player: the pose's grid for their facing, right being left
- * mirrored. A runner's frame, arms up or not, changes with the ground they
- * cover, so the stride keeps pace with their speed; a header or a jump for
- * joy shows the frame the clip names.
+ * Composites a player's haircut and facial hair onto an upright pose grid.
+ * Lying and diving poses (not in `uprightHeads`) return `grid` unchanged.
  */
-export const spriteFor = (
+export const compositeAppearance = (
+  grid: ArtGrid,
+  looks: Pick<Looks, 'facialHair' | 'haircut'>
+): ArtGrid => {
+  if (looks.haircut === 'standard' && looks.facialHair === 'none') {
+    return grid;
+  }
+  const anchor = uprightHeads.get(grid);
+  if (!anchor) {
+    return grid;
+  }
+  const facial = anchor.facing === 'up' ? 'none' : looks.facialHair;
+  if (looks.haircut === 'standard' && facial === 'none') {
+    return grid;
+  }
+  const key = `${looks.haircut}|${facial}`;
+  let byLooks = compositedCache.get(grid);
+  if (!byLooks) {
+    byLooks = new Map();
+    compositedCache.set(grid, byLooks);
+  }
+  const cached = byLooks.get(key);
+  if (cached) {
+    return cached;
+  }
+  const rows = grid.map(row => [...row]);
+  if (looks.haircut !== 'standard') {
+    applyHaircut(
+      rows,
+      haircutArt[looks.haircut][anchor.facing],
+      anchor,
+      looks.haircut === 'bald'
+    );
+  }
+  if (facial !== 'none' && anchor.facing !== 'up') {
+    applyFacialHair(rows, facialHairArt[facial][anchor.facing], anchor);
+  }
+  const made: ArtGrid = rows.map(row => row.join(''));
+  byLooks.set(key, made);
+  return made;
+};
+
+const baseSpriteFor = (
   player: Pick<FramePlayer, 'facing' | 'pose' | 'poseFrame' | 'travelled'>
 ): Sprite => {
   const { facing, pose } = player;
@@ -179,6 +399,27 @@ export const spriteFor = (
     return { grid: frames[at]!, mirrored };
   }
   return { grid: art[pose][drawn], mirrored };
+};
+
+/**
+ * The art for a player: the pose's grid for their facing, right being left
+ * mirrored, with `looks` composited onto upright poses. A runner's frame,
+ * arms up or not, changes with the ground they cover, so the stride keeps
+ * pace with their speed; a header or a jump for joy shows the frame the
+ * clip names.
+ */
+export const spriteFor = (
+  player: Pick<FramePlayer, 'facing' | 'pose' | 'poseFrame' | 'travelled'>,
+  looks?: Pick<Looks, 'facialHair' | 'haircut'>
+): Sprite => {
+  const base = baseSpriteFor(player);
+  if (!looks) {
+    return base;
+  }
+  return {
+    grid: compositeAppearance(base.grid, looks),
+    mirrored: base.mirrored
+  };
 };
 
 /** The ball's spin frame, turning as it rolls. */

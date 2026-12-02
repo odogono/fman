@@ -55,21 +55,28 @@ const darkAt = (pattern: GrassPattern, x: number, y: number) => {
 const channels = (colour: string) =>
   [1, 3, 5].map(i => Number.parseInt(colour.slice(i, i + 2), 16));
 
-/** The pitch mown in `pattern`, `perMetre` texels to the metre. */
+/**
+ * The pitch mown in `pattern`, `perMetre` texels to the metre, as RGBA
+ * bytes a row at a time.
+ */
 export const mowPitch = (pattern: GrassPattern, perMetre: number) => {
   const width = Math.round(pitchWidth * perMetre);
   const height = Math.round(pitchLength * perMetre);
-  const image = new ImageData(width, height);
+  const data = new Uint8ClampedArray(width * height * 4);
   const [light, dark] = grass.map(channels);
+  let at = 0;
   for (let row = 0; row < height; row++) {
     const y = (row + 0.5) / perMetre - pitchLength / 2;
     for (let column = 0; column < width; column++) {
       const x = (column + 0.5) / perMetre - pitchWidth / 2;
-      const colour = darkAt(pattern, x, y) ? dark! : light!;
-      image.data.set([...colour, 255], (row * width + column) * 4);
+      const [r, g, b] = darkAt(pattern, x, y) ? dark! : light!;
+      data[at++] = r!;
+      data[at++] = g!;
+      data[at++] = b!;
+      data[at++] = 255;
     }
   }
-  return image;
+  return { data, height, width };
 };
 
 /** The pitch's markings, drawn in metres on `ctx`. */

@@ -74,6 +74,14 @@ test('borrowing and repayment preserve net funds and enforce original limits', (
   expect(game.cash).toBe(100_000);
 });
 
+test('a loan of nothing leaves the game alone, even over the credit limit', () => {
+  const game = fresh();
+  const over = { ...game, debt: creditLimit(game) + 1 };
+  expect(borrow(game, 0)).toEqual(game);
+  expect(borrow(over, 0)).toEqual(over);
+  expect(() => borrow(over, 1)).toThrow('credit limit');
+});
+
 test('the credit limit grows by £250,000 a division and owing more is dismissal', () => {
   const game = fresh();
   expect(

@@ -12,7 +12,7 @@ Dismissal comes at the first weekly bills where the club's debt exceeds its cred
 - Each further week over the limit counts it down. If the club is still over when it runs out, the manager is dismissed.
 - Getting back to the limit or under ends the grace period. Going over again later starts a new full one.
 - A running grace period carries on through the season end, and relegation over the new limit starts one at the first bills of the new season.
-- Nothing else changes. Borrowing is still refused while over the limit, a bills shortfall still adds to the debt, interest is still 1% a week, and the club can still buy, sell and repay.
+- Nothing else changes. Borrowing is still refused while over the limit (though `0` leaves the prompt), a bills shortfall still adds to the debt, interest is still 1% a week, and the club can still buy, sell and repay.
 
 Under Enhanced rules the bills screen shows the grace period in the original's style ([ADR 0010](adr/0010-enhanced-rules-speak-on-the-original-screens.md)): `OVER YOUR CREDIT LIMIT` and `4 WEEKS TO CLEAR IT`, then `LAST WEEK TO CLEAR YOUR DEBT`. Under the Original rules, the bills and dismissal screens are unchanged.
 

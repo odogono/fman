@@ -223,7 +223,7 @@ test('random asks for a loan only when one can be accepted', () => {
     ...createNewGame({ club: 1, colour: 0, level: 1, manager: 'bot', seed: 0 }),
     debt: 400_000
   };
-  expect(() => borrow(game, 0)).toThrow();
+  expect(() => borrow(game, 1)).toThrow();
   const answer = strategyNamed('random').create(createHarnessRng(1));
   for (let i = 0; i < 50; i++) {
     expect(answer({ frames: 0, game, paused: false, screen: 'menu' })).not.toBe(

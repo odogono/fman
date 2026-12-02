@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { finishPrompt, submitInput } from '../test/input';
 import { createJournal, openSave, type Journal } from './journal';
-import { createNewGame } from './management';
+import { createNewGame, creditLimit } from './management';
 import {
   offeredAnswerFor,
   offeredAnswers,
@@ -426,6 +426,25 @@ test('a drawn cup round offers its replay', () => {
   play(journal, ['']);
   probe(journal);
   expect(journal.session.view.screen).toBe('cup-result');
+});
+
+test('Borrow over the credit limit offers only its cancel, and it leaves', () => {
+  const menu = atMenu();
+  const { frames, game } = menu.session.view;
+  const journal = createJournal({
+    frames,
+    game: { ...game!, debt: creditLimit(game!) + 1 },
+    kind: 'menu',
+    ...menu.session.timingState
+  });
+  play(journal, ['l']);
+  probe(journal);
+  const answers = offeredAnswers(journal.session.view);
+  expect(answers).toContainEqual(
+    expect.objectContaining({ id: 'borrow.amount', max: 0 })
+  );
+  play(journal, ['0', '']);
+  expect(journal.session.view.screen).toBe('menu');
 });
 
 test('a club beyond the debt cap is offered only the way out', () => {

@@ -290,9 +290,14 @@ const validateAmount = (amount: number) => {
   }
 };
 
+/**
+ * Borrows `amount`, within the loan room. A loan of nothing always leaves the
+ * game unchanged: the original refuses even zero once the debt is over the
+ * limit, which traps the prompt, so the way out is kept (#312).
+ */
 export const borrow = (game: Game, amount: number): Game => {
   validateAmount(amount);
-  if (amount > loanRoom(game)) {
+  if (amount > 0 && amount > loanRoom(game)) {
     throw new RangeError(`Sorry, your credit limit is £ ${creditLimit(game)}`);
   }
   return { ...game, cash: game.cash + amount, debt: game.debt + amount };

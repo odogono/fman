@@ -22,8 +22,11 @@ for capture commands, comparisons and coverage limits.
 `zx-spectrum.woff2` is the web font served by `web/src/view/style.css`,
 subsetted from `zx-spectrum.ttf` to Basic Latin, Latin-1 Supplement, and the
 punctuation, arrow, math, block and triangle glyphs used across Modern and
-Classic modes (4,392 bytes, down from 94,364 bytes). The upstream public-domain
-dedication applies to it under the same terms. Reproduce it with:
+Classic modes (4,392 bytes, down from 94,364 bytes). The upstream `zx-spectrum.ttf`
+does not include `☰` (`U+2630`), `◀` (`U+25C0`) or `▶` (`U+25B6`), so
+`zx-spectrum.woff2` omits them too; controls render those symbols through system
+font fallback as before. The upstream public-domain dedication applies to
+`zx-spectrum.woff2` under the same terms. Reproduce it with:
 
 ```sh
 uv run --with 'fonttools[woff]==4.60.1' pyftsubset web/src/view/assets/zx-spectrum.ttf \

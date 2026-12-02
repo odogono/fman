@@ -191,6 +191,8 @@ export const createBillboards = (
     vertex: vertexShader
   });
   const mesh = new Mesh(gl, { frustumCulled: false, geometry, program });
+  let filledCount = 0;
+  let active = true;
 
   /** Fills it with `sprites`, drawn in the order given. */
   const fill = (sprites: readonly Billboard[]) => {
@@ -229,8 +231,13 @@ export const createBillboards = (
       lift.needsUpdate = true;
       isFlat.needsUpdate = true;
     }
+    filledCount = count;
     geometry.setInstancedCount(count);
-    mesh.visible = count > 0;
+    mesh.visible = active && count > 0;
+  };
+  const setActive = (on: boolean) => {
+    active = on;
+    mesh.visible = active && filledCount > 0;
   };
   const setShear = (value: number) => {
     shear.value = value;
@@ -238,7 +245,7 @@ export const createBillboards = (
   const setViewport = (width: number, height: number) => {
     viewport.value = [width, height];
   };
-  return { fill, mesh, setShear, setViewport };
+  return { fill, mesh, setActive, setShear, setViewport };
 };
 
 /**
@@ -262,6 +269,11 @@ export const createLayers = (
       layers.forEach((layer, i) => layer.fill(split[i] ?? []));
     }
   };
+  const setActive = (active: boolean) => {
+    for (const layer of layers) {
+      layer.setActive(active);
+    }
+  };
   const setViewport = (width: number, height: number) => {
     for (const layer of layers) {
       layer.setViewport(width, height);
@@ -275,6 +287,7 @@ export const createLayers = (
   return {
     fill,
     meshes: layers.map(layer => layer.mesh),
+    setActive,
     setShear,
     setViewport
   };

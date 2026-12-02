@@ -286,8 +286,62 @@ test('static crowd buffers upload only on ground or cheering changes, while dyna
   painter.paint({ ...frame, cheer: true }, sides, view);
   expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
 
+  // Goal wipe: alternating between cheering and seated on the same ground
+  // keeps both crowd states resident with zero crowd uploads.
+  for (let i = 0; i < 3; i++) {
+    subDataUploads.length = 0;
+    painter.paint({ ...frame, cheer: false }, sides, view);
+    expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
+    subDataUploads.length = 0;
+    painter.paint({ ...frame, cheer: true }, sides, view);
+    expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
+  }
+
   // Frame 5: ground changes -> crowd uploads again.
   subDataUploads.length = 0;
   painter.paint({ ...frame, cheer: true }, sides, viewOf(second));
   expect(subDataUploads.filter(isCrowdUpload).length).toBeGreaterThan(0);
+});
+
+test('re-uploads the static crowd when pitch sprites restart the shared atlas', () => {
+  // Small atlas that holds the initial crowd + pitch sprites, then wraps when
+  // a burst of distinct confetti colours is drawn by the pitch batch.
+  const painter = createGroundPainter(document.createElement('canvas'), 384);
+  const view = viewOf(groundOf(1, 'stripes'));
+
+  // Initial paint populates the crowd and pitch sprites.
+  painter.paint(frame, sides, view);
+
+  // Steady frame: no crowd upload.
+  subDataUploads.length = 0;
+  painter.paint(frame, sides, view);
+  expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
+
+  // Add enough distinct 2x2 confetti colours (each takes 3x3 with 1px gap) to
+  // force pitchBillboards.fill to wrap the 384x384 atlas.
+  const confetti = Array.from({ length: 200 }, (_, i) => ({
+    colour: `#${(0x10_00_00 + i * 17).toString(16).padStart(6, '0')}`,
+    x: 10 + (i % 10),
+    y: 10 + Math.floor(i / 10)
+  }));
+  // Repeat across frames with new colour batches until the atlas restarts.
+  let crowdReuploaded = false;
+  for (let batch = 0; batch < 100 && !crowdReuploaded; batch++) {
+    subDataUploads.length = 0;
+    painter.paint(
+      {
+        ...frame,
+        confetti: confetti.map((c, i) => ({
+          ...c,
+          colour: `#${(0x10_00_00 + (batch * 200 + i) * 7).toString(16).padStart(6, '0')}`
+        }))
+      },
+      sides,
+      view
+    );
+    if (subDataUploads.some(isCrowdUpload)) {
+      crowdReuploaded = true;
+    }
+  }
+  expect(crowdReuploaded).toBe(true);
 });

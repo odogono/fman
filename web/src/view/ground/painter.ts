@@ -248,7 +248,10 @@ export const aimCamera = (camera: Camera, view: PictureView) => {
 export type GroundPainter = ReturnType<typeof createGroundPainter>;
 
 /** A painter on `canvas`, a WebGL canvas the picture is rendered into. */
-export const createGroundPainter = (canvas: HTMLCanvasElement) => {
+export const createGroundPainter = (
+  canvas: HTMLCanvasElement,
+  atlasSize?: number
+) => {
   const renderer = new Renderer({ antialias: false, canvas, dpr: 1 });
   const { gl } = renderer;
   const [r, g, b] = [1, 3, 5].map(
@@ -380,20 +383,34 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
     scene
   );
 
-  // The sprites, drawn in layers between the goals' nets and frames. The
-  // static crowd is uploaded only when the ground or cheering side changes;
-  // moving pitch sprites use smaller layers filled each frame.
-  const atlas = createAtlas(gl);
+  // The sprites, drawn in layers between the goals' nets and frames. Two
+  // static crowd layer sets (seated and cheering) stay resident so goal wipes
+  // alternating between them need no re-uploads; moving pitch sprites use
+  // smaller layers filled each frame.
+  const atlas = createAtlas(gl, atlasSize);
   const net = artTexture(gl, netCanvas(), true);
   const frameSprites = createFrameSprites();
   const goals = goalPieces();
   const layerCount = frameSprites.bounds.length + 1;
-  const crowdBillboards = createLayers(gl, atlas, layerCount);
+  type CrowdSlot = {
+    billboards: ReturnType<typeof createLayers>;
+    generation: number;
+    uploaded: readonly (readonly Billboard[])[] | undefined;
+  };
+  const makeCrowdSlot = (): CrowdSlot => {
+    const billboards = createLayers(gl, atlas, layerCount);
+    billboards.setShear(lean);
+    billboards.setActive(false);
+    return { billboards, generation: -1, uploaded: undefined };
+  };
+  const quietCrowd = makeCrowdSlot();
+  const cheeringCrowd = makeCrowdSlot();
   const pitchBillboards = createLayers(gl, atlas, layerCount, pitchCapacity);
-  crowdBillboards.setShear(lean);
   pitchBillboards.setShear(lean);
-  crowdBillboards.meshes[0]!.setParent(scene);
+  // Layer 0 holds pitch shadows (underEverything) ahead of the top-stand crowd.
   pitchBillboards.meshes[0]!.setParent(scene);
+  quietCrowd.billboards.meshes[0]!.setParent(scene);
+  cheeringCrowd.billboards.meshes[0]!.setParent(scene);
   frameSprites.bounds.forEach((bound, i) => {
     const goal = goals.find(piece => piece.order === bound)!;
     const mesh =
@@ -401,15 +418,14 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
         ? addSolid(goal.solid, net, { alphaTest: 0.5, seeThrough: true }).mesh
         : addSolid(goal.solid, white, { seeThrough: true }).mesh;
     mesh.setParent(scene);
-    crowdBillboards.meshes[i + 1]!.setParent(scene);
+    quietCrowd.billboards.meshes[i + 1]!.setParent(scene);
+    cheeringCrowd.billboards.meshes[i + 1]!.setParent(scene);
     pitchBillboards.meshes[i + 1]!.setParent(scene);
   });
 
   const camera = groundCamera(gl);
 
   let size = { height: 0, width: 0 };
-  let uploadedCrowd: readonly (readonly Billboard[])[] | undefined;
-  let crowdGeneration = -1;
 
   /**
    * Renders `frame` as `view` sees it into the canvas, and returns where
@@ -424,29 +440,34 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
     if (size.width !== wide || size.height !== high) {
       size = { height: high, width: wide };
       renderer.setSize(wide, high);
-      crowdBillboards.setViewport(wide, high);
+      quietCrowd.billboards.setViewport(wide, high);
+      cheeringCrowd.billboards.setViewport(wide, high);
       pitchBillboards.setViewport(wide, high);
     }
     build(view.ground.plan);
     const project = aimCamera(camera, view);
+    const activeCrowd = frame.cheer ? cheeringCrowd : quietCrowd;
+    const inactiveCrowd = frame.cheer ? quietCrowd : cheeringCrowd;
+    inactiveCrowd.billboards.setActive(false);
+    activeCrowd.billboards.setActive(true);
     const crowdLayers = frameSprites.crowdLayers(
       view.ground,
       frame.cheer ? sides.attack.kit : undefined
     );
     if (
-      crowdLayers !== uploadedCrowd ||
-      atlas.generation() !== crowdGeneration
+      crowdLayers !== activeCrowd.uploaded ||
+      atlas.generation() !== activeCrowd.generation
     ) {
-      crowdBillboards.fill(crowdLayers);
-      uploadedCrowd = crowdLayers;
-      crowdGeneration = atlas.generation();
+      activeCrowd.billboards.fill(crowdLayers);
+      activeCrowd.uploaded = crowdLayers;
+      activeCrowd.generation = atlas.generation();
     }
     const beforePitch = atlas.generation();
     pitchBillboards.fill(frameSprites.pitchLayers(frame, sides));
     if (atlas.generation() !== beforePitch) {
       // The atlas restarted while filling pitch sprites, clearing the crowd's rects.
-      crowdBillboards.fill(crowdLayers);
-      crowdGeneration = atlas.generation();
+      activeCrowd.billboards.fill(crowdLayers);
+      activeCrowd.generation = atlas.generation();
     }
     renderer.render({ camera, frustumCull: false, scene, sort: false });
     return project;

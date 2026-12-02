@@ -50,6 +50,15 @@ export const inFrontOfHolder = 0.01;
 const shadowPalette: ArtPalette = { x: '#000000a0' };
 /** Two art pixels square a confetti speck. */
 const confettiGrid: ArtGrid = ['cc', 'cc'];
+const confettiPalettes = new Map<string, ArtPalette>();
+const confettiPalette = (colour: string): ArtPalette => {
+  let palette = confettiPalettes.get(colour);
+  if (!palette) {
+    palette = { c: colour };
+    confettiPalettes.set(colour, palette);
+  }
+  return palette;
+};
 
 /** Art pixels between the top of a player and the icon over them. */
 const iconGap = 1;
@@ -183,7 +192,7 @@ export const pitchSprites = (
     sprites.push({
       grid: confettiGrid,
       order: overEverything,
-      palette: { c: speck.colour },
+      palette: confettiPalette(speck.colour),
       x: speck.x,
       z: speck.y
     });
@@ -201,9 +210,8 @@ export const createFrameSprites = () => {
   const bounds = layerBounds();
   let crowd:
     | {
-        cheering: string | undefined;
+        byCheering: Map<string | undefined, Billboard[][]>;
         ground: MatchGround;
-        layers: Billboard[][];
       }
     | undefined;
   /** The fans' layers, the scorers' (`cheering`) and the neutrals on their feet. */
@@ -211,14 +219,17 @@ export const createFrameSprites = () => {
     ground: MatchGround,
     cheering?: string
   ): readonly (readonly Billboard[])[] => {
-    if (crowd?.ground === ground && crowd.cheering === cheering) {
-      return crowd.layers;
+    if (crowd?.ground !== ground) {
+      crowd = { byCheering: new Map(), ground };
     }
-    const layers = splitIntoLayers(
-      fans(ground.crowd, shownStands(ground.plan.stands), cheering),
-      bounds
-    );
-    crowd = { cheering, ground, layers };
+    let layers = crowd.byCheering.get(cheering);
+    if (!layers) {
+      layers = splitIntoLayers(
+        fans(ground.crowd, shownStands(ground.plan.stands), cheering),
+        bounds
+      );
+      crowd.byCheering.set(cheering, layers);
+    }
     return layers;
   };
   const pitchLayers = (frame: ClipFrame, sides: ClipSides): Billboard[][] =>

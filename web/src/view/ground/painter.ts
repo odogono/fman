@@ -55,8 +55,9 @@ const paintPitch = (canvas: HTMLCanvasElement, pattern: GrassPattern) => {
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = surround;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const { data, height, width } = mowPitch(pattern, texelsPerMetre);
   ctx.putImageData(
-    mowPitch(pattern, texelsPerMetre),
+    new ImageData(data, width, height),
     beyond * texelsPerMetre,
     beyond * texelsPerMetre
   );
@@ -278,8 +279,9 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
   const castsShadow = new Transform();
 
   const scene = new Transform();
-  let mown: GrassPattern = 'stripes';
-  const pitch = paintPitch(document.createElement('canvas'), mown);
+  // The pitch is mown for the first ground built, before it is drawn.
+  let mown: GrassPattern | undefined;
+  const pitch = document.createElement('canvas');
   const pitchTexture = artTexture(gl, pitch);
   const ground = new Mesh(gl, {
     frustumCulled: false,
@@ -336,6 +338,8 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
   };
 
   // The stands, built for each ground in their place among the pieces.
+  // They are made with the first ground, and each ground after it gives
+  // them its own geometry, keeping their programs.
   const standsHolder = new Transform();
   standsHolder.setParent(scene);
   let stands: ReturnType<typeof addSolid> | undefined;
@@ -346,15 +350,17 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
       return;
     }
     built = plan;
+    const solid = standsSolid({ ...plan, stands: shownStands(plan.stands) });
     if (stands) {
-      standsHolder.removeChild(stands.mesh);
-      castsShadow.removeChild(stands.shadow);
-      stands.mesh.geometry.remove();
+      const old = stands.mesh.geometry;
+      const geometry = solidGeometry(gl, solid);
+      stands.mesh.geometry = geometry;
+      stands.shadow.geometry = geometry;
+      old.remove();
+    } else {
+      stands = addSolid(solid);
+      stands.mesh.setParent(standsHolder);
     }
-    stands = addSolid(
-      standsSolid({ ...plan, stands: shownStands(plan.stands) })
-    );
-    stands.mesh.setParent(standsHolder);
     if (plan.grass !== mown) {
       mown = plan.grass;
       paintPitch(pitch, mown);

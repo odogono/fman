@@ -6,20 +6,45 @@ import { createJournal } from '../sim/journal';
 import { latestEnhanced } from '../sim/ruleset';
 import { submitInput } from '../test/input';
 import type { App } from './app';
-import { createStorage } from './storage';
+import { createStorage, defaultOptions } from './storage';
 
 // The page's own input wiring, mounted in a DOM: taps and keyboard
 // activation reach the app only through the buttons the page painted.
 
 const nothing = () => {};
 
-/** A canvas context that draws nothing. */
-const noContext = () => new Proxy({}, { get: () => nothing });
+/** The images put on each canvas, by its id. */
+const putOn = new Map<string, number>();
+
+/** A canvas context that draws nothing, counting the images put on it. */
+const noContext = function (this: HTMLCanvasElement) {
+  return new Proxy(
+    {},
+    {
+      get: (_, name) =>
+        name === 'putImageData'
+          ? () => putOn.set(this.id, (putOn.get(this.id) ?? 0) + 1)
+          : nothing
+    }
+  );
+};
+
+/** The classes under which the stylesheet hides the original's screen. */
+const hidingMachine = ['has-amount', 'has-status', 'at-pick-team'];
 
 beforeAll(() => {
   GlobalRegistrator.register();
   // The original's screen is painted on canvases, which the tests don't see.
   HTMLCanvasElement.prototype.getContext = noContext as never;
+  // Nor do they load the stylesheet, so its rules for the screen stand in.
+  HTMLElement.prototype.checkVisibility = function (this: HTMLElement) {
+    const root = document.documentElement.classList;
+    return !(
+      this.classList.contains('machine') &&
+      root.contains('modern') &&
+      hidingMachine.some(name => root.contains(name))
+    );
+  };
 });
 
 afterAll(() => GlobalRegistrator.unregister());
@@ -87,7 +112,7 @@ const mount = async (autosave: string, options: object) => {
   /** The calls an answer could come from: taps and amounts. */
   const answers = () =>
     calls.filter(([name]) => name === 'tap' || name === 'amount');
-  return { answers, calls };
+  return { answers, app, calls, dom };
 };
 
 const find = (selector: string) => {
@@ -231,4 +256,66 @@ test('the Classic context bar takes taps and keyboard activation', async () => {
   ]);
   mouseTap(bar);
   expect(page.answers()).toHaveLength(3);
+});
+
+test("a Modern screen leaves the original's hidden screen unpainted, and it paints once shown (#319)", async () => {
+  const page = await mount(savedAt(['l']), modern);
+  const renders: Parameters<typeof page.dom.render>[0][] = [];
+  const render = page.dom.render;
+  page.dom.render = args => {
+    renders.push(args);
+    render(args);
+  };
+  const screen = find('#screen') as HTMLCanvasElement;
+  const height = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'height'
+  )!;
+  let heightSet = 0;
+  Object.defineProperty(screen, 'height', {
+    get: () => height.get!.call(screen),
+    set: value => {
+      heightSet += 1;
+      height.set!.call(screen, value);
+    }
+  });
+  putOn.clear();
+  page.app.tick(1000);
+  const args = renders.at(-1);
+  if (!args) {
+    throw new Error('not rendered');
+  }
+  render(args);
+  expect(find('#amount-prompt').hidden).toBe(false);
+  expect(putOn.get('screen')).toBeUndefined();
+  expect(putOn.get('entry-display')).toBeUndefined();
+  // Back in Classic mode, the screen paints at once, as rendered last.
+  page.dom.applyOptions({ ...defaultOptions, presentation: 'classic' }, false);
+  expect(putOn.get('screen')).toBe(1);
+  expect(putOn.get('entry-display')).toBe(1);
+  expect(screen.height).toBe(args.display.lines.length * 8);
+  // Rendered again unchanged, the canvas keeps its size.
+  const sets = heightSet;
+  render(args);
+  render(args);
+  expect(putOn.get('screen')).toBe(3);
+  expect(heightSet).toBe(sets);
+});
+
+test("a screen without a Modern layout paints the original's screen at once (#319)", async () => {
+  const page = await mount(savedAt(['l']), modern);
+  putOn.clear();
+  let last: Parameters<typeof page.dom.render>[0] | undefined;
+  const render = page.dom.render;
+  page.dom.render = args => {
+    last = args;
+    render(args);
+  };
+  page.app.tick(1000);
+  if (!last) {
+    throw new Error('not rendered');
+  }
+  expect(putOn.get('screen')).toBeUndefined();
+  render({ ...last, modern: undefined });
+  expect(putOn.get('screen')).toBe(1);
 });

@@ -96,6 +96,11 @@ type Pane<K extends ModernScreenKind> = Readonly<{
   ) => void;
   /** Its pane; two kinds may share one. */
   pane: HTMLElement;
+  /**
+   * What a repaint compares to skip an unchanged screen, by default the
+   * whole screen.
+   */
+  shown?: (screen: Extract<ModernScreen, { kind: K }>) => unknown;
   /** Brings kept markup up to date, after any rebuild. */
   update?: (
     pane: HTMLElement,
@@ -248,6 +253,12 @@ export const createModernView = (deps: ModernViewDeps) => {
       ],
       paint: (pane, screen) => paintCupResult(pane, screen.cupResult, scene()),
       pane: cupResult,
+      // The ground and the sides hold for the whole celebration; comparing
+      // them on each frame would serialize both teams (#319).
+      shown: ({ cupResult: { celebration, ...result } }) => [
+        result,
+        celebration && [celebration.clock, celebration.progress]
+      ],
       update: (pane, screen) =>
         paintCupScene(
           pane,
@@ -394,7 +405,7 @@ export const createModernView = (deps: ModernViewDeps) => {
     const spec = panes[screen.kind as K];
     const { pane } = spec;
     pane.hidden = false;
-    const shown = JSON.stringify(screen);
+    const shown = JSON.stringify(spec.shown ? spec.shown(screen) : screen);
     if (shownOn.get(pane) === shown) {
       return;
     }

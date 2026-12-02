@@ -426,3 +426,38 @@ test.each([false, true])(
     expect(document.querySelector('canvas.cup-scene')).toBe(canvas);
   }
 );
+
+test('each frame of the cup celebration repaints without serializing the ground or the sides (#319)', () => {
+  const won = cupWon();
+  if (won?.kind !== 'cup-result' || !won.cupResult.celebration) {
+    throw new Error('no celebration');
+  }
+  let serialized = 0;
+  /** `value`, counting each time JSON serializes it. */
+  const counted = <T extends object>(value: T): T => ({
+    ...value,
+    toJSON: () => {
+      serialized += 1;
+      return value;
+    }
+  });
+  const { celebration } = won.cupResult;
+  const frame = (clock: number): ModernScreen => ({
+    ...won,
+    cupResult: {
+      ...won.cupResult,
+      celebration: {
+        ...celebration,
+        clock,
+        ground: counted(celebration.ground),
+        sides: counted(celebration.sides)
+      }
+    }
+  });
+  const scene = mount(false);
+  scene.show(frame(1), undefined);
+  scene.show(frame(2), undefined);
+  scene.show(frame(2), undefined);
+  expect(painted).toHaveLength(2);
+  expect(serialized).toBe(0);
+});

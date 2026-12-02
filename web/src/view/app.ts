@@ -493,13 +493,19 @@ export const createApp = ({
     holdClips();
     const repaint = journal.advance(elapsed);
     syncSound();
-    const { paused, screen } = session.view;
+    const { paused, printFault, screen } = session.view;
     const changed = before.screen !== screen;
     // Waiting at a prompt adds nothing worth a write: the next input
     // carries the idle frames, and hiding the page saves them.
     if (changed || (before.paused && !paused)) {
       persist();
-    } else if (paused && elapsed > 0 && now - lastPersist >= 1000) {
+    } else if (
+      // A print fault holds the game on a screen where time stands still.
+      paused &&
+      !printFault &&
+      elapsed > 0 &&
+      now - lastPersist >= 1000
+    ) {
       persistLater();
     }
     if (repaint) {

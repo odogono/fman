@@ -41,8 +41,10 @@ Consecutive frame advances are merged, which is exact because the clock,
 timed pauses and highlight playback consume elapsed frames additively.
 Restoring replays those inputs, so a reload lands on the same screen and
 highlight frame, with the same RNG. The autosave is written after every
-input and screen change, at most once a second during animation, and when
-the page is hidden. Exports and save slots use this format, at the current `saveVersion`.
+input and screen change, when a timed pause or the highlights end, and when
+the page is hidden. While time runs it is also written once a second, when
+the browser is idle. Waiting at a prompt writes nothing, so a tab killed
+without being hidden first resumes with the frame counter of the last write. Exports and save slots use this format, at the current `saveVersion`.
 `keep` writes the same game and frame counter fields as the version-1 contract,
 at the current `saveVersion`.
 

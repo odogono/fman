@@ -1,6 +1,6 @@
 # Resume the exact session from browser storage
 
-Reloading the browser resumes play exactly where it stopped: same screen, Matchday progress, highlight playback frame, input state, frame counter and RNG. The web build keeps an autosave of the full session in browser storage. A game menu outside the reproduced screen also offers deliberate saved games in five save slots, plus file export/import.
+Reloading the browser resumes play exactly where it stopped: same screen, Matchday progress, highlight playback frame, input state, frame counter and RNG. The one exception, below, is a tab killed without being hidden first. The web build keeps an autosave of the full session in browser storage. A game menu outside the reproduced screen also offers deliberate saved games in five save slots, plus file export/import.
 
 This replaces the first save contract, which stored only the Game and always resumed at the original's line-100 reseed boundary, without local storage. That contract was simpler and closer to `KEEP`. But mobile browsers kill tabs, and an accidental reload would lose a Matchday, so we accepted the cost of a serialisable session snapshot. The original `keep` command still behaves as before. The autosave and the menu are web host features (ADR 0001). Play is frozen while the menu is open, and time outside the game is not simulated (ADR 0003).
 

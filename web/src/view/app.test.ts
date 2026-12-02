@@ -281,9 +281,6 @@ const harness = ({
     goIdle,
     idle,
     labels,
-    get now() {
-      return now;
-    },
     page,
     press,
     settle,
@@ -368,8 +365,12 @@ test('waiting at a prompt writes no autosave until something happens (#316)', ()
 test('while time runs, the autosave is written each second off the animation frame (#316)', () => {
   const run = atTicker();
   const start = run.writes.autosave;
+  // Just under a second asks for nothing yet.
+  run.goIdle();
+  run.wait(50);
+  expect(run.idle.size).toBe(0);
   // About two seconds of the ticker: the frames themselves write nothing.
-  run.wait(100);
+  run.wait(50);
   expect(run.view().paused).toBe(true);
   expect(run.writes.autosave).toBe(start);
   expect(run.idle.size).toBe(1);
@@ -391,7 +392,25 @@ test('while time runs, the autosave is written each second off the animation fra
   expect(run.writes.autosave).toBe(start + 5);
 });
 
-test('an immediate save takes the place of a periodic write still waiting (#316)', () => {
+test('a print fault, where time stands still, writes no periodic autosave (#316)', () => {
+  const run = harness({
+    autosave: createJournal({ kind: 'title', ruleset: 'original' }).snapshot()
+  });
+  run.toMenu();
+  // A player renamed with a control code faults when the squad prints.
+  for (const text of ['change', 'n', 'y', '1', 'ABCDEFG\u0016', 'n', 'a']) {
+    run.type(text);
+  }
+  run.wait(5);
+  expect(run.view().printFault).toBeDefined();
+  expect(run.view().paused).toBe(true);
+  const before = run.writes.autosave;
+  run.wait(120);
+  run.goIdle();
+  expect(run.writes.autosave).toBe(before);
+});
+
+test('an immediate autosave takes the place of a periodic one still waiting (#316)', () => {
   const run = atTicker();
   run.wait(60);
   expect(run.idle.size).toBe(1);

@@ -166,6 +166,9 @@ const harness = ({
     unlock: () => undefined
   };
   let now = 0;
+  /** Writes waiting for the browser to be idle, in the order asked. */
+  const idle = new Set<() => void>();
+  const writes = { autosave: 0 };
   const app = createApp({
     beeper,
     clock: { now: () => now, today: () => '2026-01-02T03:04:05.000Z' },
@@ -183,10 +186,23 @@ const harness = ({
         if (storageFails) {
           throw new Error('Quota exceeded');
         }
+        if (key === 'fman:autosave') {
+          writes.autosave++;
+        }
         stored.set(key, value);
       }
-    }))
+    })),
+    whenIdle: write => {
+      idle.add(write);
+      return () => idle.delete(write);
+    }
   });
+  /** The browser goes idle, running the writes waiting for it. */
+  const goIdle = () => {
+    const waiting = [...idle];
+    idle.clear();
+    waiting.forEach(write => write());
+  };
   const view = () => app.journal.session.view;
   /** Lets animation frames run until the game takes input again. */
   const settle = () => {
@@ -262,6 +278,8 @@ const harness = ({
     app,
     beeper,
     control,
+    goIdle,
+    idle,
     labels,
     page,
     press,
@@ -271,7 +289,8 @@ const harness = ({
     toMenu,
     type,
     view,
-    wait
+    wait,
+    writes
   };
 };
 
@@ -323,6 +342,84 @@ test('the autosave resumes the exact session, and a broken one starts afresh', (
   expect(broken.page.notice).toBe(
     'Could not resume the previous session; a new game has started.'
   );
+});
+
+test('waiting at a prompt writes no autosave until something happens (#316)', () => {
+  const run = harness();
+  run.toMenu();
+  // The prompt beep's end brought the autosave up to date at once.
+  expect(run.stored.get('fman:autosave')).toBe(run.app.journal.snapshot());
+  const before = run.writes.autosave;
+  // Several seconds idle at the management menu.
+  run.wait(250);
+  run.goIdle();
+  expect(run.idle.size).toBe(0);
+  expect(run.writes.autosave).toBe(before);
+  // Hiding the page saves the idle frames.
+  run.page.hidden = true;
+  run.app.visibilityChanged();
+  expect(run.writes.autosave).toBe(before + 1);
+  expect(run.stored.get('fman:autosave')).toBe(run.app.journal.snapshot());
+});
+
+test('while time runs, the autosave is written each second off the animation frame (#316)', () => {
+  const run = atTicker();
+  const start = run.writes.autosave;
+  // Just under a second asks for nothing yet.
+  run.goIdle();
+  run.wait(50);
+  expect(run.idle.size).toBe(0);
+  // About two seconds of the ticker: the frames themselves write nothing.
+  run.wait(50);
+  expect(run.view().paused).toBe(true);
+  expect(run.writes.autosave).toBe(start);
+  expect(run.idle.size).toBe(1);
+  run.goIdle();
+  expect(run.writes.autosave).toBe(start + 1);
+  expect(run.stored.get('fman:autosave')).toBe(run.app.journal.snapshot());
+  // Idle callbacks run late, so the snapshot is taken when written.
+  run.wait(60);
+  expect(run.idle.size).toBe(1);
+  run.wait(40);
+  run.goIdle();
+  expect(run.stored.get('fman:autosave')).toBe(run.app.journal.snapshot());
+  // Each second of play asks for one write: 50 frames fall just short.
+  for (let second = 0; second < 3; second++) {
+    run.wait(51);
+    run.goIdle();
+  }
+  expect(run.view().paused).toBe(true);
+  expect(run.writes.autosave).toBe(start + 5);
+});
+
+test('a print fault, where time stands still, writes no periodic autosave (#316)', () => {
+  const run = harness({
+    autosave: createJournal({ kind: 'title', ruleset: 'original' }).snapshot()
+  });
+  run.toMenu();
+  // A player renamed with a control code faults when the squad prints.
+  for (const text of ['change', 'n', 'y', '1', 'ABCDEFG\u0016', 'n', 'a']) {
+    run.type(text);
+  }
+  run.wait(5);
+  expect(run.view().printFault).toBeDefined();
+  expect(run.view().paused).toBe(true);
+  const before = run.writes.autosave;
+  run.wait(120);
+  run.goIdle();
+  expect(run.writes.autosave).toBe(before);
+});
+
+test('an immediate autosave takes the place of a periodic one still waiting (#316)', () => {
+  const run = atTicker();
+  run.wait(60);
+  expect(run.idle.size).toBe(1);
+  const before = run.writes.autosave;
+  run.app.pageHide();
+  expect(run.writes.autosave).toBe(before + 1);
+  expect(run.idle.size).toBe(0);
+  run.goIdle();
+  expect(run.writes.autosave).toBe(before + 1);
 });
 
 test('slots save, confirm an overwrite and load back the same session', () => {

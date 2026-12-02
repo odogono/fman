@@ -17,8 +17,26 @@ dedicated to the public domain under the same terms.
 
 Original-ROM PRINT observations validate pixel hashes independently; they are
 not the asset source. See [glyph-raster-fidelity.md](../../../../docs/glyph-raster-fidelity.md)
-for capture commands, comparisons and coverage limits. The TTF is retained for
-native input/caret metrics; visible game glyphs use the bitmap atlas.
+for capture commands, comparisons and coverage limits.
+
+`zx-spectrum.woff2` is the web font served by `web/src/view/style.css`,
+subsetted from `zx-spectrum.ttf` to Basic Latin, Latin-1 Supplement, and the
+punctuation, arrow, math, block and triangle glyphs used across Modern and
+Classic modes (4,392 bytes, down from 94,364 bytes). The upstream public-domain
+dedication applies to it under the same terms. Reproduce it with:
+
+```sh
+uv run --with 'fonttools[woff]==4.60.1' pyftsubset web/src/view/assets/zx-spectrum.ttf \
+  --unicodes=U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026,U+2032,U+2190-2193,U+2212,U+2264-2265,U+2580-2593,U+25B2,U+25BA,U+25BC,U+25C4 \
+  --flavor=woff2 \
+  --output-file=web/src/view/assets/zx-spectrum.woff2
+```
+
+`zx-spectrum.ttf` is retained in the repository as the checked upstream source
+for `tools/zx/derive-glyphs.py` and the subsetting command above; it is not
+bundled into the built web app. Classic-mode visible game glyphs use the bitmap
+atlas, while `zx-spectrum.woff2` provides Modern-mode typography and native
+input/caret metrics.
 
 # Sprite highlights artwork
 

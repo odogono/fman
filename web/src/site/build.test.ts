@@ -76,6 +76,20 @@ test('the service worker caches every file of the game the build wrote', async (
   }
   expect(worker).toMatch(/"fman-[\da-f]{16}"/);
   expect(worker).not.toMatch(/\bexport\b/);
+  expect(precache.some(file => file.endsWith('.ttf'))).toBe(false);
+});
+
+test('the built stylesheet serves the Spectrum font as WOFF2 with font-display swap', async () => {
+  const cssFile = precache.find(file => file.endsWith('.css'));
+  expect(cssFile).toBeDefined();
+  const css = await read(cssFile!).text();
+  expect(css).toMatch(/format\(["']?woff2["']?\)/);
+  expect(css).toMatch(/font-display:\s*swap/);
+  expect(css).not.toContain('.ttf');
+  expect(
+    css.includes('data:font/woff2;base64,') ||
+      precache.some(file => file.endsWith('.woff2'))
+  ).toBe(true);
 });
 
 test('a changed build names a new cache, so players get the update', async () => {

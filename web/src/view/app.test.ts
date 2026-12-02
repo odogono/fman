@@ -1091,6 +1091,23 @@ test('the Presentation option switches modes mid-game, and is remembered', () =>
   expect(reopened.page.applied.at(-1)?.presentation).toBe('modern');
 });
 
+test('switching to Classic mode behind the menu shows its menu at once (#319)', () => {
+  const run = harness({ options: modernOptions });
+  run.toMenu();
+  expect(run.page.atHome).toBe(true);
+  run.app.openMenu();
+  run.press('Options');
+  const presentation = run.control('Presentation');
+  if (presentation.kind !== 'select') {
+    throw new Error('Unexpected presentation control');
+  }
+  presentation.change('classic');
+  // Not Modern Home's Status: the original's menu, before the menu closes.
+  expect(run.page.modern).toBeUndefined();
+  expect(run.page.home).toBeUndefined();
+  expect(run.page.menuOpen).toBe(true);
+});
+
 test('only Classic mode sounds the prompt beep, whatever the session (ADR 0015)', () => {
   const modern = harness({ options: modernOptions });
   modern.toMenu();

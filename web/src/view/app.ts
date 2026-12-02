@@ -692,11 +692,15 @@ export const createApp = ({
             value: String(options.scale)
           },
           {
-            change: value =>
+            change: value => {
               setOptions({
                 ...options,
                 presentation: value === 'modern' ? 'modern' : 'classic'
-              }),
+              });
+              // Behind the menu, the screens change over at once: Classic
+              // mode's menu takes the place of Modern Home's Status (#319).
+              render(false);
+            },
             choices: [
               ['classic', 'Classic'],
               ['modern', 'Modern']

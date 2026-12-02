@@ -289,6 +289,11 @@ export const createBrowserDom = (app: HTMLElement) => {
   };
   input.addEventListener('input', paintEntry);
 
+  /** Whether `element` shows; Safari before 17.4 lacks `checkVisibility`. */
+  const shows = (element: HTMLElement) =>
+    element.checkVisibility
+      ? element.checkVisibility()
+      : getComputedStyle(element).display !== 'none';
   /** The original's screen as last rendered, until it is painted. */
   let unpainted: (() => void) | undefined;
   /**
@@ -296,15 +301,13 @@ export const createBrowserDom = (app: HTMLElement) => {
    * hides them (#319): then they wait, and paint as soon as they show.
    */
   const paintMachine = () => {
-    if (!unpainted || machine.checkVisibility?.() === false) {
+    if (!unpainted || !shows(machine)) {
       return;
     }
     unpainted();
     unpainted = undefined;
     paintEntry();
   };
-  // A wider window shows the original's screen beside the Home pane.
-  wideWindow.addEventListener('change', paintMachine);
 
   const dom: Dom = {
     applyOptions: (options, touch) => {

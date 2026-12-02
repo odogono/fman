@@ -442,16 +442,16 @@ test('each frame of the cup celebration repaints without serializing the ground 
     }
   });
   const { celebration } = won.cupResult;
-  const frame = (clock: number): ModernScreen => ({
+  const ground = counted(celebration.ground);
+  const sides = counted(celebration.sides);
+  const frame = (
+    clock: number,
+    on: Partial<typeof celebration> = {}
+  ): ModernScreen => ({
     ...won,
     cupResult: {
       ...won.cupResult,
-      celebration: {
-        ...celebration,
-        clock,
-        ground: counted(celebration.ground),
-        sides: counted(celebration.sides)
-      }
+      celebration: { ...celebration, clock, ground, sides, ...on }
     }
   });
   const scene = mount(false);
@@ -459,5 +459,16 @@ test('each frame of the cup celebration repaints without serializing the ground 
   scene.show(frame(2), undefined);
   scene.show(frame(2), undefined);
   expect(painted).toHaveLength(2);
+  // Other sides, as from a loaded save, repaint even at the same moment.
+  const others = counted({
+    losers: celebration.sides.winners,
+    winners: celebration.sides.losers
+  });
+  scene.show(frame(2, { sides: others }), undefined);
+  expect(painted).toHaveLength(3);
+  expect(painted[2]![2]).toEqual({
+    attack: others.winners,
+    defence: others.losers
+  });
   expect(serialized).toBe(0);
 });

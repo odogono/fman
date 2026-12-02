@@ -170,6 +170,11 @@ export type Adapters = {
   download: (name: string, data: string) => void;
   print: () => void;
   storage: AppStorage;
+  /**
+   * Runs `write` once the browser is idle, off the animation frame;
+   * returns a function that cancels it if it hasn't run.
+   */
+  whenIdle: (write: () => void) => () => void;
 };
 
 export type KeyDown = {
@@ -277,7 +282,8 @@ export const createApp = ({
   dom,
   download,
   print,
-  storage
+  storage,
+  whenIdle
 }: Adapters) => {
   let options = storage.readOptions();
   /** A fresh game at the title, under the rules last chosen (Enhanced at first). */
@@ -297,6 +303,8 @@ export const createApp = ({
     }
   }
   let lastPersist = 0;
+  /** Cancels the periodic autosave waiting for the browser to be idle. */
+  let cancelPersist: (() => void) | undefined;
   let sampleFrames = createFrameSampler(clock.now());
   let menuOpen = false;
   let menuView: MenuView = 'main';
@@ -393,8 +401,21 @@ export const createApp = ({
     );
   };
   const persist = () => {
+    cancelPersist?.();
+    cancelPersist = undefined;
     lastPersist = clock.now();
     storageWorks = storage.writeAutosave(journal.snapshot());
+  };
+  /**
+   * While time runs, the autosave is also written each second, when the
+   * browser is idle rather than in the animation frame (ADR 0004). The
+   * snapshot is taken when it is written, so it is never stale.
+   */
+  const persistLater = () => {
+    cancelPersist ??= whenIdle(() => {
+      cancelPersist = undefined;
+      persist();
+    });
   };
   const applyOptions = () => {
     beeper.muted = !options.sound;
@@ -468,13 +489,18 @@ export const createApp = ({
       paintClips();
       return;
     }
-    const before = session.view.screen;
+    const before = session.view;
     holdClips();
     const repaint = journal.advance(elapsed);
     syncSound();
-    const changed = before !== session.view.screen;
-    if (changed || (elapsed > 0 && now - lastPersist >= 1000)) {
+    const { paused, screen } = session.view;
+    const changed = before.screen !== screen;
+    // Waiting at a prompt adds nothing worth a write: the next input
+    // carries the idle frames, and hiding the page saves them.
+    if (changed || (before.paused && !paused)) {
       persist();
+    } else if (paused && elapsed > 0 && now - lastPersist >= 1000) {
+      persistLater();
     }
     if (repaint) {
       render(changed);

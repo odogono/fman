@@ -37,6 +37,9 @@ const savedAt = (inputs: readonly string[] = []) => {
 
 type Call = readonly [name: string, ...args: unknown[]];
 
+/** The page never goes idle here, so there is nothing to cancel. */
+const noCancel = () => {};
+
 /**
  * The page, painted by the app from `autosave` in the given mode, with its
  * input connected to a stand-in that records each call instead.
@@ -66,7 +69,8 @@ const mount = async (autosave: string, options: object) => {
     storage: createStorage(() => ({
       getItem: key => stored.get(key) ?? null,
       setItem: (key, value) => stored.set(key, value)
-    }))
+    })),
+    whenIdle: () => noCancel
   });
   app.tick(0);
   const calls: Call[] = [];

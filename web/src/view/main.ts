@@ -17,7 +17,16 @@ const app = createApp({
   dom,
   download: downloadFile,
   print: () => window.print(),
-  storage: createStorage(() => localStorage)
+  storage: createStorage(() => localStorage),
+  // Safari has no requestIdleCallback; a zero timeout still leaves the frame.
+  whenIdle: write => {
+    if ('requestIdleCallback' in window) {
+      const id = requestIdleCallback(write, { timeout: 1000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(write, 0);
+    return () => clearTimeout(id);
+  }
 });
 connect(app);
 const tick = (now: number) => {

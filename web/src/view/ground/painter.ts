@@ -16,7 +16,7 @@ import { pitchLength, pitchWidth, type ClipFrame } from '../clips';
 import type { MatchGround } from '../match-ground';
 import { createAtlas, createLayers } from './billboards';
 import { boardCanvases, boardSolids } from './boards';
-import { createFrameSprites } from './frame-sprites';
+import { createFrameSprites, type Billboard } from './frame-sprites';
 import { goalPieces, netCanvas } from './goals';
 import type { GroundPlan } from './grounds';
 import {
@@ -47,6 +47,8 @@ const shadowStrength = 0.32;
 /** The shadow map's size, in texels, and the ground it covers, in metres. */
 const shadowTexels = 2048;
 const shadowReach = 95;
+/** Per-layer capacity for moving pitch sprites (players, shadows, icons, ball, cup, confetti). */
+const pitchCapacity = 256;
 
 /** The pitch, mown in `pattern` and marked as today's, on `canvas`. */
 const paintPitch = (canvas: HTMLCanvasElement, pattern: GrassPattern) => {
@@ -378,14 +380,20 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
     scene
   );
 
-  // The sprites, drawn in layers between the goals' nets and frames.
+  // The sprites, drawn in layers between the goals' nets and frames. The
+  // static crowd is uploaded only when the ground or cheering side changes;
+  // moving pitch sprites use smaller layers filled each frame.
   const atlas = createAtlas(gl);
   const net = artTexture(gl, netCanvas(), true);
   const frameSprites = createFrameSprites();
   const goals = goalPieces();
-  const billboards = createLayers(gl, atlas, frameSprites.bounds.length + 1);
-  billboards.setShear(lean);
-  billboards.meshes[0]!.setParent(scene);
+  const layerCount = frameSprites.bounds.length + 1;
+  const crowdBillboards = createLayers(gl, atlas, layerCount);
+  const pitchBillboards = createLayers(gl, atlas, layerCount, pitchCapacity);
+  crowdBillboards.setShear(lean);
+  pitchBillboards.setShear(lean);
+  crowdBillboards.meshes[0]!.setParent(scene);
+  pitchBillboards.meshes[0]!.setParent(scene);
   frameSprites.bounds.forEach((bound, i) => {
     const goal = goals.find(piece => piece.order === bound)!;
     const mesh =
@@ -393,12 +401,15 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
         ? addSolid(goal.solid, net, { alphaTest: 0.5, seeThrough: true }).mesh
         : addSolid(goal.solid, white, { seeThrough: true }).mesh;
     mesh.setParent(scene);
-    billboards.meshes[i + 1]!.setParent(scene);
+    crowdBillboards.meshes[i + 1]!.setParent(scene);
+    pitchBillboards.meshes[i + 1]!.setParent(scene);
   });
 
   const camera = groundCamera(gl);
 
   let size = { height: 0, width: 0 };
+  let uploadedCrowd: readonly (readonly Billboard[])[] | undefined;
+  let crowdGeneration = -1;
 
   /**
    * Renders `frame` as `view` sees it into the canvas, and returns where
@@ -413,11 +424,30 @@ export const createGroundPainter = (canvas: HTMLCanvasElement) => {
     if (size.width !== wide || size.height !== high) {
       size = { height: high, width: wide };
       renderer.setSize(wide, high);
-      billboards.setViewport(wide, high);
+      crowdBillboards.setViewport(wide, high);
+      pitchBillboards.setViewport(wide, high);
     }
     build(view.ground.plan);
     const project = aimCamera(camera, view);
-    billboards.fill(frameSprites.layers(frame, sides, view.ground));
+    const crowdLayers = frameSprites.crowdLayers(
+      view.ground,
+      frame.cheer ? sides.attack.kit : undefined
+    );
+    if (
+      crowdLayers !== uploadedCrowd ||
+      atlas.generation() !== crowdGeneration
+    ) {
+      crowdBillboards.fill(crowdLayers);
+      uploadedCrowd = crowdLayers;
+      crowdGeneration = atlas.generation();
+    }
+    const beforePitch = atlas.generation();
+    pitchBillboards.fill(frameSprites.pitchLayers(frame, sides));
+    if (atlas.generation() !== beforePitch) {
+      // The atlas restarted while filling pitch sprites, clearing the crowd's rects.
+      crowdBillboards.fill(crowdLayers);
+      crowdGeneration = atlas.generation();
+    }
     renderer.render({ camera, frustumCull: false, scene, sort: false });
     return project;
   };

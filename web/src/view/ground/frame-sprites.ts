@@ -48,6 +48,8 @@ export const inFrontOfHolder = 0.01;
 
 /** Shadows darken what they fall on, every other pixel. */
 const shadowPalette: ArtPalette = { x: '#000000a0' };
+/** Two art pixels square a confetti speck. */
+const confettiGrid: ArtGrid = ['cc', 'cc'];
 
 /** Art pixels between the top of a player and the icon over them. */
 const iconGap = 1;
@@ -77,9 +79,18 @@ export const splitIntoLayers = (
   sprites: readonly Billboard[],
   bounds: readonly number[]
 ): Billboard[][] => {
-  const layers = [-Infinity, ...bounds].map((): Billboard[] => []);
+  const layers: Billboard[][] = Array.from(
+    { length: bounds.length + 1 },
+    () => []
+  );
   for (const sprite of sprites.toSorted((a, b) => a.order - b.order)) {
-    layers[bounds.filter(bound => sprite.order >= bound).length]!.push(sprite);
+    let layer = 0;
+    for (let i = 0; i < bounds.length; i++) {
+      if (sprite.order >= bounds[i]!) {
+        layer++;
+      }
+    }
+    layers[layer]!.push(sprite);
   }
   return layers;
 };
@@ -168,10 +179,9 @@ export const pitchSprites = (
       z: ball.y
     });
   }
-  // Two art pixels square a speck.
   for (const speck of frame.confetti ?? []) {
     sprites.push({
-      grid: ['cc', 'cc'],
+      grid: confettiGrid,
       order: overEverything,
       palette: { c: speck.colour },
       x: speck.x,
@@ -183,8 +193,9 @@ export const pitchSprites = (
 
 /**
  * The sprites of each frame at a ground, in the layers they are drawn in,
- * split at `bounds`, the goal pieces' orders. The crowd is made again only
- * for another ground, or when another side's fans cheer.
+ * split at `bounds`, the goal pieces' orders. The crowd is made and sorted
+ * into layers again only for another ground, or when another side's fans
+ * cheer.
  */
 export const createFrameSprites = () => {
   const bounds = layerBounds();
@@ -192,29 +203,36 @@ export const createFrameSprites = () => {
     | {
         cheering: string | undefined;
         ground: MatchGround;
-        sprites: Billboard[];
+        layers: Billboard[][];
       }
     | undefined;
-  /** The fans, the scorers' (`cheering`) and the neutrals on their feet. */
-  const crowdFor = (ground: MatchGround, cheering?: string) => {
+  /** The fans' layers, the scorers' (`cheering`) and the neutrals on their feet. */
+  const crowdLayers = (
+    ground: MatchGround,
+    cheering?: string
+  ): readonly (readonly Billboard[])[] => {
     if (crowd?.ground === ground && crowd.cheering === cheering) {
-      return crowd.sprites;
+      return crowd.layers;
     }
-    const sprites = fans(
-      ground.crowd,
-      shownStands(ground.plan.stands),
-      cheering
+    const layers = splitIntoLayers(
+      fans(ground.crowd, shownStands(ground.plan.stands), cheering),
+      bounds
     );
-    crowd = { cheering, ground, sprites };
-    return sprites;
+    crowd = { cheering, ground, layers };
+    return layers;
   };
+  const pitchLayers = (frame: ClipFrame, sides: ClipSides): Billboard[][] =>
+    splitIntoLayers(pitchSprites(frame, sides), bounds);
   const layers = (frame: ClipFrame, sides: ClipSides, ground: MatchGround) =>
     splitIntoLayers(
       [
-        ...crowdFor(ground, frame.cheer ? sides.attack.kit : undefined),
+        ...crowdLayers(
+          ground,
+          frame.cheer ? sides.attack.kit : undefined
+        ).flat(),
         ...pitchSprites(frame, sides)
       ],
       bounds
     );
-  return { bounds, layers };
+  return { bounds, crowdLayers, layers, pitchLayers };
 };

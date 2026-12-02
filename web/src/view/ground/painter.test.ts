@@ -27,6 +27,8 @@ const counts = {
 };
 /** Each vertex array made, in order, and how many draws have bound it. */
 const vertexArrays: { binds: number }[] = [];
+/** Byte lengths passed to `bufferSubData` on each draw. */
+const subDataUploads: number[] = [];
 
 /** Anything at all: callable, and every property of it is itself. */
 const anything: object = new Proxy(() => {}, {
@@ -35,6 +37,10 @@ const anything: object = new Proxy(() => {}, {
 });
 
 const linked = 2;
+const activeAttributes = 3;
+const billboardAttrs = ['foot', 'isFlat', 'lift', 'rect', 'size'] as const;
+const programByShader = new WeakMap<object, object>();
+const isBillboardProgram = new WeakSet<object>();
 
 // What OGL keeps on the context, such as its renderer, stays there.
 const webgl = new Proxy<Record<PropertyKey, unknown>>(
@@ -45,10 +51,9 @@ const webgl = new Proxy<Record<PropertyKey, unknown>>(
         return kept[key];
       }
       switch (key) {
-        case 'createProgram': {
-          return () => {
-            counts.programs++;
-            return {};
+        case 'attachShader': {
+          return (program: object, shader: object) => {
+            programByShader.set(shader, program);
           };
         }
         case 'bindVertexArray': {
@@ -58,11 +63,25 @@ const webgl = new Proxy<Record<PropertyKey, unknown>>(
             }
           };
         }
+        case 'bufferSubData': {
+          return (_target: unknown, _offset: number, data: ArrayBufferView) => {
+            subDataUploads.push(data.byteLength);
+          };
+        }
         case 'createBuffer': {
           return () => {
             counts.buffers++;
             return {};
           };
+        }
+        case 'createProgram': {
+          return () => {
+            counts.programs++;
+            return {};
+          };
+        }
+        case 'createShader': {
+          return () => ({});
         }
         case 'createVertexArray': {
           return () => {
@@ -77,6 +96,15 @@ const webgl = new Proxy<Record<PropertyKey, unknown>>(
         case 'deleteProgram': {
           return () => counts.deletedPrograms++;
         }
+        case 'getActiveAttrib': {
+          return (_program: object, index: number) => ({
+            name: billboardAttrs[index]!
+          });
+        }
+        case 'getAttribLocation': {
+          return (_program: object, name: string) =>
+            billboardAttrs.indexOf(name as (typeof billboardAttrs)[number]);
+        }
         case 'getExtension': {
           return () => null;
         }
@@ -88,16 +116,35 @@ const webgl = new Proxy<Record<PropertyKey, unknown>>(
           return () => '';
         }
         case 'getProgramParameter': {
-          // Linked, with no uniforms or attributes to look up.
-          return (_: unknown, parameter: unknown) =>
-            parameter === linked ? true : 0;
+          return (program: object, parameter: unknown) => {
+            if (parameter === linked) {
+              return true;
+            }
+            if (parameter === activeAttributes) {
+              return isBillboardProgram.has(program)
+                ? billboardAttrs.length
+                : 0;
+            }
+            return 0;
+          };
         }
         case 'getShaderParameter': {
           return () => true;
         }
+        case 'shaderSource': {
+          return (shader: object, source: string) => {
+            const program = programByShader.get(shader);
+            if (program && source.includes('attribute vec3 foot')) {
+              isBillboardProgram.add(program);
+            }
+          };
+        }
       }
       if (key === 'LINK_STATUS') {
         return linked;
+      }
+      if (key === 'ACTIVE_ATTRIBUTES') {
+        return activeAttributes;
       }
       // The context's other constants, such as TEXTURE_2D.
       return typeof key === 'string' && /^[\dA-Z_]+$/.test(key) ? 1 : anything;
@@ -195,4 +242,52 @@ test('moving between grounds makes no new programs, frees the last stands, and m
 
   expect(counts.programs).toBe(programs);
   expect(counts.deletedPrograms).toBe(0);
+});
+
+// A single 4096-capacity billboard attribute is at least 4096 * 4 = 16384 bytes;
+// the largest 256-capacity pitch attribute (rect, 4 floats) is 4096 bytes.
+const isCrowdUpload = (bytes: number) => bytes >= 4096 * 4;
+
+test('static crowd buffers upload only on ground or cheering changes, while dynamic pitch layers stay small', () => {
+  const painter = createGroundPainter(document.createElement('canvas'));
+  const first = groundOf(1, 'stripes');
+  const second = groundOf(2, 'stripes');
+  const view = viewOf(first);
+
+  // Frame 1: initial paint uploads both crowd and non-empty pitch layers.
+  subDataUploads.length = 0;
+  painter.paint(frame, sides, view);
+  expect(subDataUploads.filter(isCrowdUpload).length).toBeGreaterThan(0);
+  const pitchUploadsFrame1 = subDataUploads.filter(b => !isCrowdUpload(b));
+  // Kickoff has pitch sprites in only 2 of the 5 layers (shadows in 0, players/ball in 2):
+  // 2 layers * 5 attributes = 10 uploads, skipping the 3 empty layers.
+  expect(pitchUploadsFrame1).toHaveLength(10);
+
+  // Frame 2: same ground and cheering state -> zero crowd uploads.
+  subDataUploads.length = 0;
+  painter.paint(
+    {
+      ...frame,
+      ball: { height: 0, x: pitchWidth / 2 + 1, y: pitchLength / 2 }
+    },
+    sides,
+    view
+  );
+  expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
+  expect(subDataUploads).toHaveLength(10);
+
+  // Frame 3: cheering starts -> crowd uploads again.
+  subDataUploads.length = 0;
+  painter.paint({ ...frame, cheer: true }, sides, view);
+  expect(subDataUploads.filter(isCrowdUpload).length).toBeGreaterThan(0);
+
+  // Frame 4: still cheering at same ground -> zero crowd uploads.
+  subDataUploads.length = 0;
+  painter.paint({ ...frame, cheer: true }, sides, view);
+  expect(subDataUploads.filter(isCrowdUpload)).toHaveLength(0);
+
+  // Frame 5: ground changes -> crowd uploads again.
+  subDataUploads.length = 0;
+  painter.paint({ ...frame, cheer: true }, sides, viewOf(second));
+  expect(subDataUploads.filter(isCrowdUpload).length).toBeGreaterThan(0);
 });

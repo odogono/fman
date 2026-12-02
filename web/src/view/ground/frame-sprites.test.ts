@@ -193,3 +193,39 @@ test('the crowd is made again only for another ground, or another side cheering'
   expect(crowdOf(frameOf({ cheer: true }), swapped)).not.toBe(cheering);
   expect(crowdOf(kickOff, sides, groundOf(2, 4))).not.toBe(crowdOf(kickOff));
 });
+
+test('crowdLayers and pitchLayers match the combined layers in slot and relative draw order', () => {
+  const made = createFrameSprites();
+  const frame = frameOf({
+    confetti: [{ colour: '#ffff00', x: 10, y: 1 }],
+    players: [
+      player({ x: 10, y: -1 }),
+      player({ x: 20, y: pitchLength / 2 }),
+      player({ x: 30, y: pitchLength + 1 })
+    ]
+  });
+  const combined = made.layers(frame, sides, ground);
+  const crowd = made.crowdLayers(ground, undefined);
+  const pitch = made.pitchLayers(frame, sides);
+
+  // Calling crowdLayers again for the same ground and cheering state reuses the cached arrays.
+  expect(made.crowdLayers(ground, undefined)).toBe(crowd);
+  expect(made.crowdLayers(ground, sides.attack.kit)).not.toBe(crowd);
+
+  expect(crowd).toHaveLength(combined.length);
+  expect(pitch).toHaveLength(combined.length);
+
+  for (let i = 0; i < combined.length; i++) {
+    const crowdSet = new Set(crowd[i]!);
+    const pitchSet = new Set(pitch[i]!);
+    // Every sprite in the combined layer belongs to either crowd or pitch in the exact same layer.
+    expect(crowd[i]!.length + pitch[i]!.length).toBe(combined[i]!.length);
+    const combinedCrowd = combined[i]!.filter(s => crowdSet.has(s));
+    const combinedPitch = combined[i]!.filter(s => !crowdSet.has(s));
+    expect(combinedCrowd).toEqual([...crowd[i]!]);
+    expect(combinedPitch.map(s => [s.x, s.z, s.order, s.flat])).toEqual(
+      pitch[i]!.map(s => [s.x, s.z, s.order, s.flat])
+    );
+    expect(pitchSet.size).toBe(pitch[i]!.length);
+  }
+});

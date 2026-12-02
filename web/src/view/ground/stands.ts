@@ -118,10 +118,17 @@ const kitAt = (crowd: Crowd, roll: number) => {
   return undefined;
 };
 
+const upperBodies = new WeakMap<ArtGrid, ArtGrid>();
+
 /** The top of a pose, a fan's head and shirt over the seat in front. */
-const upperBody = (grid: ArtGrid) => {
-  const shirt = grid.findIndex(row => row.includes('s'));
-  return grid.slice(0, Math.min(grid.length, shirt + 5));
+const upperBody = (grid: ArtGrid): ArtGrid => {
+  let cropped = upperBodies.get(grid);
+  if (!cropped) {
+    const shirt = grid.findIndex(row => row.includes('s'));
+    cropped = grid.slice(0, Math.min(grid.length, shirt + 5));
+    upperBodies.set(grid, cropped);
+  }
+  return cropped;
 };
 
 type Facing = 'down' | 'left' | 'right' | 'up';

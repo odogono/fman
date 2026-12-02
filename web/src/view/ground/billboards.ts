@@ -20,15 +20,24 @@ import { createShelves } from './shelves';
 const atlasSize = 2048;
 
 type Rect = readonly [number, number, number, number];
+type MirroredPair = [Rect | undefined, Rect | undefined];
+
+const paletteKey = (palette: ArtPalette) => {
+  let key = '';
+  for (const ch in palette) {
+    key += `${ch}:${palette[ch]};`;
+  }
+  return key;
+};
 
 /**
  * Each grid and palette, rasterised once into a shared texture. When it
  * fills, it starts over empty, and counts another generation.
  */
-export const createAtlas = (gl: OGLRenderingContext) => {
+export const createAtlas = (gl: OGLRenderingContext, size = atlasSize) => {
   const canvas = document.createElement('canvas');
-  canvas.width = atlasSize;
-  canvas.height = atlasSize;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const texture = new Texture(gl, {
     flipY: false,
@@ -38,27 +47,47 @@ export const createAtlas = (gl: OGLRenderingContext) => {
     minFilter: gl.NEAREST
   });
   const rects = new Map<string, Rect>();
-  const shelves = createShelves(atlasSize);
+  let byRef = new WeakMap<ArtGrid, WeakMap<ArtPalette, MirroredPair>>();
+  const shelves = createShelves(size);
+  const remember = (
+    grid: ArtGrid,
+    palette: ArtPalette,
+    mirrored: boolean,
+    found: Rect
+  ) => {
+    let palettes = byRef.get(grid);
+    if (!palettes) {
+      palettes = new WeakMap();
+      byRef.set(grid, palettes);
+    }
+    let pair = palettes.get(palette);
+    if (!pair) {
+      pair = [undefined, undefined];
+      palettes.set(palette, pair);
+    }
+    pair[mirrored ? 1 : 0] = found;
+  };
   const rect = (grid: ArtGrid, palette: ArtPalette, mirrored: boolean) => {
-    const key = `${grid.join('/')}|${Object.entries(palette).join()}|${mirrored}`;
+    const cached = byRef.get(grid)?.get(palette)?.[mirrored ? 1 : 0];
+    if (cached) {
+      return cached;
+    }
+    const key = `${grid.join('/')}|${paletteKey(palette)}|${mirrored}`;
     let found = rects.get(key);
     if (!found) {
       const { data, height, width } = rasterise(grid, palette, mirrored);
       const { restarted, x, y } = shelves.place(width, height);
       if (restarted) {
-        ctx.clearRect(0, 0, atlasSize, atlasSize);
+        ctx.clearRect(0, 0, size, size);
         rects.clear();
+        byRef = new WeakMap();
       }
       ctx.putImageData(new ImageData(data, width, height), x, y);
-      found = [
-        x / atlasSize,
-        y / atlasSize,
-        width / atlasSize,
-        height / atlasSize
-      ];
+      found = [x / size, y / size, width / size, height / size];
       rects.set(key, found);
       texture.needsUpdate = true;
     }
+    remember(grid, palette, mirrored, found);
     return found;
   };
   return { generation: shelves.generation, rect, texture };
@@ -166,6 +195,11 @@ export const createBillboards = (
   /** Fills it with `sprites`, drawn in the order given. */
   const fill = (sprites: readonly Billboard[]) => {
     const count = Math.min(capacity, sprites.length);
+    const footData = foot.data;
+    const sizeData = size.data;
+    const rectData = rect.data;
+    const liftData = lift.data;
+    const isFlatData = isFlat.data;
     for (let i = 0; i < count; i++) {
       const sprite = sprites[i]!;
       const [u, v, w, h] = atlas.rect(
@@ -173,14 +207,27 @@ export const createBillboards = (
         sprite.palette,
         sprite.mirrored ?? false
       );
-      foot.data.set([sprite.x, sprite.y ?? 0, sprite.z], i * 3);
-      size.data.set([sprite.grid[0]!.length, sprite.grid.length], i * 2);
-      rect.data.set([u, v, w, h], i * 4);
-      lift.data[i] = sprite.lift ?? 0;
-      isFlat.data[i] = sprite.flat ? 1 : 0;
+      const f = i * 3;
+      footData[f] = sprite.x;
+      footData[f + 1] = sprite.y ?? 0;
+      footData[f + 2] = sprite.z;
+      const s = i * 2;
+      sizeData[s] = sprite.grid[0]!.length;
+      sizeData[s + 1] = sprite.grid.length;
+      const r = i * 4;
+      rectData[r] = u;
+      rectData[r + 1] = v;
+      rectData[r + 2] = w;
+      rectData[r + 3] = h;
+      liftData[i] = sprite.lift ?? 0;
+      isFlatData[i] = sprite.flat ? 1 : 0;
     }
-    for (const changed of [foot, size, rect, lift, isFlat]) {
-      changed.needsUpdate = true;
+    if (count > 0) {
+      foot.needsUpdate = true;
+      size.needsUpdate = true;
+      rect.needsUpdate = true;
+      lift.needsUpdate = true;
+      isFlat.needsUpdate = true;
     }
     geometry.setInstancedCount(count);
     mesh.visible = count > 0;
@@ -201,10 +248,11 @@ export const createBillboards = (
 export const createLayers = (
   gl: OGLRenderingContext,
   atlas: Atlas,
-  count: number
+  count: number,
+  capacity = 4096
 ) => {
   const layers = Array.from({ length: count }, () =>
-    createBillboards(gl, atlas)
+    createBillboards(gl, atlas, capacity)
   );
   const fill = (split: readonly (readonly Billboard[])[]) => {
     const before = atlas.generation();

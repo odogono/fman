@@ -215,6 +215,14 @@ _Avoid_: Header, title bar
 The players a side fields in a match's clips, by position, shown beside the pitch on a wide window: the managed club's picked team, and the opponent's eleven from its squad, or only their positions where the opponent owns no squad.
 _Avoid_: Picked team, which is only the managed club's; team sheet, formation
 
+**Appearance**:
+A player's visual traits — skin tone, hair colour, haircut and facial hair — derived in the view from their name so they look the same in every **Clip** and **Portrait**. It is made up for show and changes nothing in the game.
+_Avoid_: Looks, avatar, skin
+
+**Portrait**:
+A head-and-shoulders image of a player shown on **Modern screens**, wearing their **Appearance**, their club's **Home kit** (or a goalkeeper colour, or a neutral shirt for a **Free agent**), and for the managed club's **Squad** an expression reflecting their **Injury**, **Energy** and **Morale**.
+_Avoid_: Avatar, headshot, mugshot, icon
+
 **Gate receipts**:
 The income credited to the managed club for a match, including a cup replay.
 
@@ -349,7 +357,7 @@ The colours a club's name is printed in on the management screens.
 _Avoid_: Kit when referring to how a name is printed
 
 **Kit**:
-The colour a club's players wear in the highlights. Two sides in a match never wear the same kit.
+The colour a club's players wear in the highlights and on **Portraits**. Two sides in a match never wear the same kit.
 _Avoid_: Name colour when referring to the pitch
 
 **Home kit**:

@@ -34,14 +34,14 @@ test('portraitExpression applies priority and boundary values', () => {
   // Omitted mood (Free agents, other clubs) is always neutral.
   expect(portraitExpression()).toBe('neutral');
 
-  // Injured wins over tired and happy (status === 2 or weeksOut > 0).
+  // Injured wins over tired and happy (status === 3 or weeksOut > 0).
   expect(
-    portraitExpression({ energy: 3, morale: 20, picked: true, status: 2 })
+    portraitExpression({ energy: 3, morale: 20, picked: true, status: 3 })
   ).toBe('injured');
-  expect(portraitExpression({ energy: 20, status: 0, weeksOut: 1 })).toBe(
+  expect(portraitExpression({ energy: 20, status: 1, weeksOut: 1 })).toBe(
     'injured'
   );
-  expect(portraitExpression({ energy: 10, status: 0, weeksOut: 0 })).toBe(
+  expect(portraitExpression({ energy: 10, status: 1, weeksOut: 0 })).toBe(
     'neutral'
   );
 
@@ -51,9 +51,15 @@ test('portraitExpression applies priority and boundary values', () => {
   );
   expect(portraitExpression({ energy: 1, morale: 18 })).toBe('tired');
 
-  // Happy: picked with energy >= 15, or morale >= 15 with energy > 5.
+  // Happy: picked (flag or status === 2) with energy >= 15, or morale >= 15 with energy > 5.
   expect(portraitExpression({ energy: 15, morale: 5, picked: true })).toBe(
     'happy'
+  );
+  expect(portraitExpression({ energy: 15, morale: 5, status: 2 })).toBe(
+    'happy'
+  );
+  expect(portraitExpression({ energy: 14, morale: 14, status: 2 })).toBe(
+    'neutral'
   );
   expect(portraitExpression({ energy: 14, morale: 14, picked: true })).toBe(
     'neutral'
@@ -91,7 +97,7 @@ test('portraitShirt resolves club outfield, goalkeeper, Original-rules and Free 
     const shirt = portraitShirt({ clubKitInk: ink, position: 'GK' });
     expect(keeperCss).toContain(shirt);
     expect(shirt).toBe(keeperColourFor(inkColours[ink]!));
-    expect(colourDistance(shirt, inkColours[ink]!)).toBeGreaterThan(150);
+    expect(colourDistance(shirt, inkColours[ink]!)).toBeGreaterThanOrEqual(320);
   }
 
   // Free agents always wear the neutral plain shirt, including goalkeepers.
@@ -120,8 +126,9 @@ test('portraitGrid crops stand.down to 14x15 and keeps expressions legible over 
 
   // Neutral keeps the beard across row 9.
   expect(neutral[9]!.slice(4, 10)).toBe('hhhhhh');
-  // Happy smile cuts through the beard on row 9.
-  expect(happy[9]!.slice(6, 8)).toBe('ww');
+  // Happy smile cuts through the beard across rows 9–10.
+  expect(happy[9]!.slice(5, 9)).toBe('wwww');
+  expect(happy[10]!.slice(6, 8)).toBe('oo');
   // Tired droops the upper eyes and draws the cyan sweat drop inside the frame.
   expect(tired[7]![5]).toBe('f');
   expect(tired[7]![8]).toBe('f');

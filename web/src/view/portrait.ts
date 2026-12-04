@@ -30,9 +30,9 @@ export type PortraitMood = Readonly<{
   energy?: number | undefined;
   /** Managed club's Morale (1–20). */
   morale?: number | undefined;
-  /** Whether the player is in the Picked team. */
+  /** Whether the player is in the Picked team (defaults to `status === 2`). */
   picked?: boolean | undefined;
-  /** Player's squad status (`2` = injured). */
+  /** Player's squad status (`2` = picked, `3` = injured). */
   status?: number | undefined;
   /** Remaining Weeks out under lasting injuries. */
   weeksOut?: number | undefined;
@@ -66,15 +66,16 @@ export const portraitExpression = (mood?: PortraitMood): PortraitExpression => {
   if (!mood) {
     return 'neutral';
   }
-  if (mood.status === 2 || (mood.weeksOut !== undefined && mood.weeksOut > 0)) {
+  if (mood.status === 3 || (mood.weeksOut !== undefined && mood.weeksOut > 0)) {
     return 'injured';
   }
   if (mood.energy !== undefined && mood.energy <= 5) {
     return 'tired';
   }
+  const picked = mood.picked ?? mood.status === 2;
   if (
     mood.energy !== undefined &&
-    ((mood.picked && mood.energy >= 15) ||
+    ((picked && mood.energy >= 15) ||
       (mood.morale !== undefined && mood.morale >= 15 && mood.energy > 5))
   ) {
     return 'happy';
@@ -150,9 +151,13 @@ const applyExpression = (
     set(13, 7, 'c');
     set(12, 8, 'c');
   } else {
-    // Happy: standard open eyes + bright smile on the mouth row.
+    // Happy: standard open eyes + curved smile across rows 9–10.
+    set(5, 9, 'w');
     set(6, 9, 'w');
     set(7, 9, 'w');
+    set(8, 9, 'w');
+    set(6, 10, 'o');
+    set(7, 10, 'o');
   }
   return rows.map(row => row.join(''));
 };

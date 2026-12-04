@@ -75,6 +75,12 @@ const chooseKeeper = (taken: readonly string[]) =>
   ).css;
 
 /**
+ * The goalkeeper's colour for one club: the first on the list that looks
+ * unlike its kit.
+ */
+export const keeperColourFor = (kit: string) => chooseKeeper([kit]);
+
+/**
  * The goalkeepers' colours, home first: each the first on the list that
  * looks unlike both kits and, for the away keeper, the home keeper's.
  */

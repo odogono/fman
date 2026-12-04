@@ -2550,3 +2550,29 @@ button.latest-moment:focus-visible,
     max-width: 720px;
   }
 }
+
+/* Framed head-and-shoulders player Portraits (#329). */
+.portrait {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #222228;
+  border: 1px solid #3c3c46;
+  border-radius: 6px;
+}
+.portrait-2x {
+  width: 32px;
+  height: 32px;
+}
+.portrait-4x {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+}
+.portrait-img {
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}

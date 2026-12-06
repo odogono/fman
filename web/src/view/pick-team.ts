@@ -24,6 +24,12 @@ import {
 import type { View } from '../sim/session';
 import { inSquadOrder, playerCategory } from '../sim/squads';
 import { clubName, type ClubName } from './home';
+import {
+  clubHomeKitInk,
+  portraitExpression,
+  portraitShirt,
+  type PortraitExpression
+} from './portrait';
 
 /** One squad player as a pick team row. */
 export type PickTeamRow = Readonly<{
@@ -46,6 +52,8 @@ export type PickTeamRow = Readonly<{
   placings?: readonly Placing[];
   /** Out of position (#121): the letter of the line he plays in, and what he counts there. */
   playsIn?: Readonly<{ counts: number; line: LineLetter }>;
+  /** Resolved Portrait state for the player (#330). */
+  portrait: Readonly<{ expression: PortraitExpression; shirt: string }>;
   skill: number;
   status: 'picked' | 'injured' | 'reserve';
   /** The row's block: D, M or A by category, G for a goalkeeper. */
@@ -116,13 +124,17 @@ export type PickTeam = Readonly<{
 const groupTitles = ['Defence', 'Midfield', 'Attack'];
 const strengthNames = ['Energy', 'Morale', 'Defence', 'Midfield', 'Attack'];
 
-const rowFor = (
-  player: Player,
-  weeksOut: boolean,
-  offered: ReadonlySet<string>,
-  prompt: 'selection' | 'squad',
-  verb: 'Add' | 'Drop' | 'Sell'
-): PickTeamRow => {
+type RowContext = Readonly<{
+  clubKitInk?: number | undefined;
+  morale: number;
+  offered: ReadonlySet<string>;
+  prompt: 'selection' | 'squad';
+  verb: 'Add' | 'Drop' | 'Sell';
+  weeksOut: boolean;
+}>;
+
+const rowFor = (player: Player, context: RowContext): PickTeamRow => {
+  const { clubKitInk, morale, offered, prompt, verb, weeksOut } = context;
   const answer = `${prompt}.player.${player.id}`;
   const status =
     player.status === 2
@@ -156,6 +168,16 @@ const rowFor = (
           }
         }
       : {}),
+    portrait: {
+      expression: portraitExpression({
+        energy: player.energy,
+        morale,
+        picked: status === 'picked',
+        status: player.status,
+        weeksOut: player.weeksOut
+      }),
+      shirt: portraitShirt({ clubKitInk, position: player.position })
+    },
     skill: player.skill,
     status,
     tag: player.position === 'GK' ? 'G' : 'DMA'.charAt(playerCategory(player)),
@@ -248,8 +270,16 @@ export const pickTeamFor = (view: View): PickTeam | undefined => {
     label: string,
     tone: PickTeamAction['tone']
   ): PickTeamAction => ({ enabled: offered.has(id), id, label, tone });
-  const row = (player: Player) =>
-    rowFor(player, weeksOut, offered, prompt, verb);
+  const clubKitInk = clubHomeKitInk(game.clubs[game.club - 1], game.colour);
+  const context: RowContext = {
+    clubKitInk,
+    morale: game.morale,
+    offered,
+    prompt,
+    verb,
+    weeksOut
+  };
+  const row = (player: Player) => rowFor(player, context);
   const natural = naturalPositions(game.ruleset);
   const groups = natural
     ? lineGroups(squad, row, offered)

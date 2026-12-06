@@ -1,5 +1,6 @@
 import { cell, pounds, strengthsTable } from './paint-parts';
 import type { PickTeam, PickTeamGroup, PickTeamRow } from './pick-team';
+import { portraitBadge } from './portrait';
 
 /**
  * The event an arranged pick team sends when a player is dropped on a
@@ -14,6 +15,13 @@ const rowCells = (row: PickTeamRow) => {
     name.append(cell('pick-plays', `→${row.playsIn.line}`));
   }
   return [
+    portraitBadge({
+      expression: row.portrait.expression,
+      label: row.name,
+      place: row.number,
+      scale: 2,
+      shirt: row.portrait.shirt
+    }),
     cell('pick-tag', row.tag),
     name,
     cell('pick-number', row.number),
@@ -45,12 +53,17 @@ const header = () => {
   const element = document.createElement('div');
   element.className = 'pick-row pick-header';
   element.setAttribute('aria-hidden', 'true');
+  const skill = cell('pick-skill', 'Skill');
+  skill.dataset.short = 'Sk';
+  const energy = cell('pick-energy', 'Energy');
+  energy.dataset.short = 'En';
   element.append(
+    cell('pick-portrait', ''),
     cell('pick-tag', ''),
     cell('pick-name', 'Name'),
     cell('pick-number', 'No.'),
-    cell('pick-skill', 'Skill'),
-    cell('pick-energy', 'Energy'),
+    skill,
+    energy,
     cell('pick-value', 'Value'),
     cell('pick-marker', '')
   );

@@ -1,6 +1,12 @@
+import type { Game, Player } from '../sim/management';
 import { clubSquads } from '../sim/ruleset';
 import type { View } from '../sim/session';
 import { clubName, type ClubName } from './home';
+import {
+  managedClubKitInk,
+  portraitShirt,
+  type PortraitState
+} from './portrait';
 
 type Choice = Readonly<{ id: string; label: string }>;
 
@@ -27,6 +33,8 @@ export type ModernNames =
         club?: ClubName;
         id: string;
         name: string;
+        place?: number;
+        portrait?: PortraitState;
       }>[];
       kind: 'list';
       next: Choice;
@@ -45,8 +53,18 @@ export type ModernNames =
       loses: boolean;
       /** The longest name with a colour of its own, and without. */
       maxLength: Readonly<{ coloured: number; plain: number }>;
+      place?: number;
+      portrait?: PortraitState;
       target: 'club' | 'player';
     }>;
+
+const playerPortrait = (game: Game, player: Player): PortraitState => ({
+  expression: 'neutral',
+  shirt: portraitShirt({
+    clubKitInk: player.status > 0 ? managedClubKitInk(game) : undefined,
+    position: player.position
+  })
+});
 
 /** A players page's title, as the original's list heads it. */
 const playersPage = (page: number, squads: boolean) =>
@@ -91,9 +109,12 @@ export const namesFor = (view: View): ModernNames | undefined => {
             const named = clubName(editor.listGame.clubs[id - 1]!);
             return { club: named, id: `names.club.${id}`, name: named.name };
           }
+          const player = editor.listGame.players[id - 1]!;
           return {
             id: `names.player.${id}`,
-            name: editor.listGame.players[id - 1]!.name.trim()
+            name: player.name.trim(),
+            place: id,
+            portrait: playerPortrait(editor.listGame, player)
           };
         }),
         kind: 'list',
@@ -119,18 +140,21 @@ export const namesFor = (view: View): ModernNames | undefined => {
           target: 'club'
         };
       }
+      const player = editor.game.players[id - 1]!;
       return {
         colour: 'plain',
         colours: [],
         current: {
           ink: 0,
-          name: editor.game.players[id - 1]!.name.trim(),
+          name: player.name.trim(),
           paper: 7
         },
         ...(editor.error ? { error: editor.error } : {}),
         kind: 'rename',
         loses: false,
         maxLength: { coloured: 8, plain: 8 },
+        place: id,
+        portrait: playerPortrait(editor.game, player),
         target: 'player'
       };
     }

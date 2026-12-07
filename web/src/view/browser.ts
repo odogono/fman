@@ -12,6 +12,7 @@ import { answerOf, createModernView, tapOf } from './modern-view';
 import { amountPanel } from './paint-parts';
 import { pickAnswerEvent } from './pick-team-paint';
 import { paintAttack, paintEmptyPitch } from './pitch';
+import { portraitBadge } from './portrait';
 import { tickerLines, tickerText } from './ticker-layout';
 
 // The commit the site build stamps in; `bun run dev` leaves it undefined.
@@ -62,7 +63,12 @@ const control = (item: MenuControl) => {
       const label = document.createElement('label');
       const select = document.createElement('select');
       for (const [value, text] of item.choices) {
-        select.append(new Option(text, value, false, item.value === value));
+        // createElement avoids global Option, which happy-dom does not register.
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        option.selected = item.value === value;
+        select.append(option);
       }
       select.addEventListener('change', () => item.change(select.value));
       label.append(`${item.label} `, select);
@@ -70,13 +76,30 @@ const control = (item: MenuControl) => {
     }
     case 'list': {
       const list = document.createElement('ul');
-      list.className = 'menu-list';
+      list.className = item.portraits
+        ? 'menu-list menu-list-portraits'
+        : 'menu-list';
       list.setAttribute('aria-label', item.label);
-      for (const text of item.items) {
+      item.items.forEach((text, i) => {
         const entry = document.createElement('li');
-        entry.textContent = text;
+        const portrait = item.portraits?.[i];
+        if (portrait) {
+          const label = document.createElement('span');
+          label.textContent = text;
+          entry.append(
+            portraitBadge({
+              ...portrait.portrait,
+              label: portrait.label,
+              place: portrait.place,
+              scale: 2
+            }),
+            label
+          );
+        } else {
+          entry.textContent = text;
+        }
         list.append(entry);
-      }
+      });
       return list;
     }
     case 'choice': {

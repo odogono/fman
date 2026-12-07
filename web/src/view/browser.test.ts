@@ -6,6 +6,8 @@ import { createJournal } from '../sim/journal';
 import { latestEnhanced } from '../sim/ruleset';
 import { submitInput } from '../test/input';
 import type { App } from './app';
+import { inkColours, keeperColourFor } from './clip-match';
+import { clubHomeKitInk, portraitDataUrl } from './portrait';
 import { createStorage, defaultOptions } from './storage';
 
 // The page's own input wiring, mounted in a DOM: taps and keyboard
@@ -318,4 +320,89 @@ test("a screen without a Modern layout paints the original's screen at once (#31
   expect(putOn.get('screen')).toBeUndefined();
   render({ ...last, modern: undefined });
   expect(putOn.get('screen')).toBe(1);
+});
+
+test('Game menu Clubs view shows 2x portraits in Modern mode and none in Classic mode (#331)', async () => {
+  const clickMenuButton = (label: string) => {
+    const button = [
+      ...document.querySelectorAll<HTMLButtonElement>('#game-menu button')
+    ].find(b => b.textContent === label);
+    if (!button) {
+      throw new Error(`No menu button: ${label}`);
+    }
+    button.click();
+  };
+
+  // Modern mode: Portraits appear with each club's Home kit and GK colour.
+  const modernPage = await mount(savedAt(), modern);
+  modernPage.app.openMenu();
+  clickMenuButton('Clubs');
+
+  const game = modernPage.app.journal.session.view.game!;
+  const modernList = find('#game-menu ul.menu-list');
+  expect(modernList.classList.contains('menu-list-portraits')).toBe(true);
+  const items = modernList.querySelectorAll('li');
+  expect(items.length).toBeGreaterThan(0);
+
+  const managedClub = game.clubs[game.club - 1]!;
+  const managedHome = inkColours[clubHomeKitInk(managedClub, game.colour)!]!;
+  const firstBadge = items[0]!.querySelector<HTMLElement>(
+    '.portrait.portrait-2x'
+  )!;
+  expect(firstBadge.dataset.expression).toBe('neutral');
+  const firstImg =
+    firstBadge.querySelector<HTMLImageElement>('img.portrait-img')!;
+  expect(firstImg.width).toBe(28);
+  expect(firstImg.height).toBe(30);
+  // First row is always the goalkeeper.
+  expect(items[0]!.textContent).toContain('Goalkeeper');
+  expect(firstImg.src).toBe(
+    portraitDataUrl({
+      expression: 'neutral',
+      label: items[0]!.textContent!.split(',')[0]!.trim(),
+      shirt: keeperColourFor(managedHome)
+    })
+  );
+
+  // Switch to Club 1 and verify portraits use Club 1's Home kit and GK colour.
+  const select = find('#game-menu select') as HTMLSelectElement;
+  select.value = '1';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  const clubOne = game.clubs[0]!;
+  const clubOneHome = inkColours[clubHomeKitInk(clubOne)!]!;
+  const clubOneItems = document.querySelectorAll('#game-menu ul.menu-list li');
+  expect(clubOneItems.length).toBe(clubOne.squad!.length);
+  const clubOneGkImg =
+    clubOneItems[0]!.querySelector<HTMLImageElement>('img.portrait-img')!;
+  expect(clubOneGkImg.src).toBe(
+    portraitDataUrl({
+      expression: 'neutral',
+      label: clubOneItems[0]!.textContent!.split(',')[0]!.trim(),
+      shirt: keeperColourFor(clubOneHome)
+    })
+  );
+  const clubOneOutfield = [...clubOneItems].find(
+    li => !li.textContent!.includes('Goalkeeper')
+  )!;
+  expect(
+    clubOneOutfield.querySelector<HTMLImageElement>('img.portrait-img')!.src
+  ).toBe(
+    portraitDataUrl({
+      expression: 'neutral',
+      label: clubOneOutfield.textContent!.split(',')[0]!.trim(),
+      shirt: clubOneHome
+    })
+  );
+
+  // Classic mode: Clubs list stays plain text without portraits.
+  const classicPage = await mount(savedAt(), {
+    ...defaultOptions,
+    presentation: 'classic',
+    sound: false
+  });
+  classicPage.app.openMenu();
+  clickMenuButton('Clubs');
+  const classicList = find('#game-menu ul.menu-list');
+  expect(classicList.classList.contains('menu-list-portraits')).toBe(false);
+  expect(classicList.querySelectorAll('.portrait')).toHaveLength(0);
 });

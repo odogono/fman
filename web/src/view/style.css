@@ -230,6 +230,21 @@ main {
   column-gap: 16px;
   font-size: 14px;
 }
+.menu-list-portraits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  columns: unset;
+}
+.menu-list-portraits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.menu-list-portraits li > span:not(.portrait) {
+  min-width: 0;
+}
 .menu-status {
   min-height: 1.5em;
   margin: 12px 0 0;
@@ -2368,7 +2383,22 @@ button.latest-moment:focus-visible,
   text-align: center;
 }
 /* Modern mode's name editing. */
+.modern-setup button.names-player-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.names-player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .names-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 18px;
 }

@@ -12,6 +12,8 @@ import { startAmount } from './amount-entry';
 import { inkColours, keeperColourFor } from './clip-match';
 import { amountPromptFor, bidPlayerOf } from './modern-amount';
 import { paintAmount } from './modern-amount-paint';
+import { namesFor } from './name-screens';
+import { paintNames } from './name-screens-paint';
 import { pickTeamFor } from './pick-team';
 import { paintPickTeam } from './pick-team-paint';
 import {
@@ -397,5 +399,142 @@ describe('Transfer bid and Sale offer Portraits (#330)', () => {
       expression: 'happy',
       shirt: keeperColourFor(homeShirt)
     });
+  });
+});
+
+describe('Rename players Portraits (#331)', () => {
+  test('player rename list renders 2x portraits with Home kit, keeper colour and neutral Free agent shirts, while club list has none', () => {
+    const clubList = namesFor(enhancedAfter('change', 'y').view)!;
+    if (clubList.kind !== 'list') {
+      throw new Error('Expected club list');
+    }
+    const clubPane = document.createElement('section');
+    paintNames(clubPane, clubList);
+    expect(clubPane.querySelectorAll('.portrait')).toHaveLength(0);
+
+    // Collect all three pages of players (slots 1–24) to verify squad outfielders,
+    // squad goalkeepers and transfer-list Free agents.
+    const inputsByPage = [
+      ['change', 'n', 'y'],
+      ['change', 'n', 'y', ''],
+      ['change', 'n', 'y', '', '']
+    ];
+    let checkedOwnedOutfield = false;
+    let checkedOwnedGk = false;
+    let checkedFreeAgent = false;
+
+    for (const inputs of inputsByPage) {
+      const view = enhancedAfter(...inputs).view;
+      if (view.screen !== 'names') {
+        throw new Error('Expected names screen');
+      }
+      const screen = namesFor(view);
+      if (screen?.kind !== 'list') {
+        throw new Error('Expected player list');
+      }
+      const club = view.game.clubs[view.game.club - 1]!;
+      const homeShirt = inkColours[clubHomeKitInk(club, view.game.colour)!]!;
+      const keeperShirt = keeperColourFor(homeShirt);
+
+      const pane = document.createElement('section');
+      paintNames(pane, screen);
+      const buttons = pane.querySelectorAll<HTMLButtonElement>(
+        'button.names-player-choice'
+      );
+      expect(buttons).toHaveLength(8);
+
+      for (const [i, entry] of screen.entries.entries()) {
+        const player = view.game.players[entry.place! - 1]!;
+        const expectedShirt =
+          player.status === 0
+            ? freeAgentShirt
+            : player.position === 'GK'
+              ? keeperShirt
+              : homeShirt;
+        expect(entry.portrait).toEqual({
+          expression: 'neutral',
+          shirt: expectedShirt
+        });
+        const badge = buttons[i]!.querySelector<HTMLElement>(
+          '.portrait.portrait-2x'
+        )!;
+        expect(badge.dataset.expression).toBe('neutral');
+        const img = badge.querySelector<HTMLImageElement>('img.portrait-img')!;
+        expect(img.width).toBe(28);
+        expect(img.height).toBe(30);
+        expect(img.src).toBe(
+          portraitDataUrl({
+            expression: 'neutral',
+            label: entry.name,
+            place: entry.place,
+            shirt: expectedShirt
+          })
+        );
+        if (player.status === 0) {
+          checkedFreeAgent = true;
+        } else if (player.position === 'GK') {
+          checkedOwnedGk = true;
+        } else {
+          checkedOwnedOutfield = true;
+        }
+      }
+    }
+
+    expect(checkedOwnedOutfield).toBe(true);
+    expect(checkedOwnedGk).toBe(true);
+    expect(checkedFreeAgent).toBe(true);
+  });
+
+  test('renaming a player updates the live preview portrait and the player list portrait', () => {
+    const renameView = enhancedAfter('change', 'n', 'y', '1').view;
+    const renameScreen = namesFor(renameView);
+    if (renameScreen?.kind !== 'rename') {
+      throw new Error('Expected rename screen');
+    }
+    const beforeName = renameScreen.current.name;
+    const newName = beforeName === 'ZEBRA' ? 'ORION' : 'ZEBRA';
+
+    const renamePane = document.createElement('section');
+    paintNames(renamePane, renameScreen);
+    const previewImg = renamePane.querySelector<HTMLImageElement>(
+      '.names-current .portrait.portrait-2x img.portrait-img'
+    )!;
+    const beforeSrc = previewImg.src;
+    expect(beforeSrc).toBe(
+      portraitDataUrl({
+        expression: 'neutral',
+        label: beforeName,
+        place: 1,
+        shirt: renameScreen.portrait!.shirt
+      })
+    );
+
+    // Typing a new name updates the preview portrait live.
+    const input =
+      renamePane.querySelector<HTMLInputElement>('input[name=name]')!;
+    input.value = newName;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const afterSrc = portraitDataUrl({
+      expression: 'neutral',
+      label: newName,
+      place: 1,
+      shirt: renameScreen.portrait!.shirt
+    });
+    expect(previewImg.src).toBe(afterSrc);
+    expect(afterSrc).not.toBe(beforeSrc);
+
+    // Submitting the rename and returning to the list shows the updated portrait.
+    const listAfter = namesFor(
+      enhancedAfter('change', 'n', 'y', '1', newName, 'y').view
+    );
+    if (listAfter?.kind !== 'list') {
+      throw new Error('Expected player list after rename');
+    }
+    const listPane = document.createElement('section');
+    paintNames(listPane, listAfter);
+    const firstImg = listPane.querySelector<HTMLImageElement>(
+      'button[data-id="names.player.1"] img.portrait-img'
+    )!;
+    expect(firstImg.src).toBe(afterSrc);
   });
 });

@@ -36,6 +36,7 @@ import {
 } from './highlights-controls';
 import { homeFor, type Home } from './home';
 import { modernScreenFor, type ModernScreen } from './modern-screen';
+import { clubHomeKitInk, portraitShirt, type PortraitState } from './portrait';
 import {
   isRules,
   rulesChoices,
@@ -49,6 +50,13 @@ import { screenTitle } from './screen-title';
 import { slotCount, type AppStorage, type Options } from './storage';
 
 export type Display = ReturnType<typeof makeScreen>;
+
+/** Portrait metadata for one item in a menu list (#331). */
+export type MenuPortrait = Readonly<{
+  label: string;
+  place?: number;
+  portrait: PortraitState;
+}>;
 
 /** One control in the game menu, as the page shows it. */
 export type MenuControl =
@@ -67,7 +75,12 @@ export type MenuControl =
       value: string;
     }
   /** Lines to read, such as a club's squad. */
-  | { items: readonly string[]; kind: 'list'; label: string }
+  | {
+      items: readonly string[];
+      kind: 'list';
+      label: string;
+      portraits?: readonly MenuPortrait[];
+    }
   /** One of a few choices, each with a line saying what it means. */
   | {
       change: (value: string) => void;
@@ -243,20 +256,29 @@ const positionNames = {
  * A club's squad as the clubs page lists it, goalkeeper first. The managed
  * club's squad is the owned players in its places.
  */
-const squadLines = (game: Game, slot: number) => {
-  const squad =
-    slot === game.club
-      ? game.players.filter(p => p.status > 0)
-      : (game.clubs[slot - 1]!.squad ?? []);
+const squadEntries = (game: Game, slot: number) => {
+  const own = slot === game.club;
+  const squad = own
+    ? game.players.filter(p => p.status > 0)
+    : (game.clubs[slot - 1]!.squad ?? []);
+  const clubKitInk = clubHomeKitInk(
+    game.clubs[slot - 1],
+    own ? game.colour : undefined
+  );
   const skill = squadStrength(game.ruleset);
   return [...squad]
     .sort(
       (a, b) => positions.indexOf(a.position!) - positions.indexOf(b.position!)
     )
-    .map(
-      p =>
-        `${p.name}, ${positionNames[p.position!]}${skill ? `, skill ${p.skill}` : ''}`
-    );
+    .map((p, index) => ({
+      label: p.name.trim(),
+      place: 'id' in p ? p.id : index + 1,
+      portrait: {
+        expression: 'neutral' as const,
+        shirt: portraitShirt({ clubKitInk, position: p.position })
+      },
+      text: `${p.name}, ${positionNames[p.position!]}${skill ? `, skill ${p.skill}` : ''}`
+    }));
 };
 
 /**
@@ -642,6 +664,7 @@ export const createApp = ({
       case 'clubs': {
         title = 'Clubs';
         const game = journal.session.view.game!;
+        const entries = squadEntries(game, shownClub);
         detail = squadDetail(game, shownClub);
         controls.push(
           {
@@ -658,9 +681,18 @@ export const createApp = ({
             value: String(shownClub)
           },
           {
-            items: squadLines(game, shownClub),
+            items: entries.map(entry => entry.text),
             kind: 'list',
-            label: 'Squad'
+            label: 'Squad',
+            ...(options.presentation === 'modern'
+              ? {
+                  portraits: entries.map(({ label, place, portrait }) => ({
+                    label,
+                    place,
+                    portrait
+                  }))
+                }
+              : {})
           },
           button('Back', () => showMenu('main'))
         );

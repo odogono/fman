@@ -1,5 +1,6 @@
 import type { ModernNames } from './name-screens';
 import { cell, clubLabel, setupButton } from './paint-parts';
+import { portraitBadge, portraitDataUrl } from './portrait';
 
 /**
  * Modern mode's name editing: its questions, a page of clubs or players
@@ -23,9 +24,27 @@ export const paintNames = (pane: HTMLElement, names: ModernNames) => {
     const list = document.createElement('div');
     list.className = 'setup-clubs';
     list.append(
-      ...names.entries.map(entry =>
-        setupButton(entry.id, entry.club ? clubLabel(entry.club) : entry.name)
-      )
+      ...names.entries.map(entry => {
+        if (entry.portrait) {
+          const button = setupButton(
+            entry.id,
+            portraitBadge({
+              expression: entry.portrait.expression,
+              label: entry.name,
+              place: entry.place,
+              scale: 2,
+              shirt: entry.portrait.shirt
+            }),
+            cell('names-player-name', entry.name)
+          );
+          button.classList.add('names-player-choice');
+          return button;
+        }
+        return setupButton(
+          entry.id,
+          entry.club ? clubLabel(entry.club) : entry.name
+        );
+      })
     );
     const next = setupButton(names.next.id, names.next.label);
     next.classList.add('setup-next');
@@ -37,12 +56,38 @@ export const paintNames = (pane: HTMLElement, names: ModernNames) => {
   form.dataset.viewControl = '';
   const now = document.createElement('p');
   now.className = 'names-current';
+  const portrait = names.portrait
+    ? portraitBadge({
+        expression: names.portrait.expression,
+        label: names.current.name,
+        place: names.place,
+        scale: 2,
+        shirt: names.portrait.shirt
+      })
+    : undefined;
+  if (portrait) {
+    now.append(portrait);
+  }
   now.append('Renaming ', clubLabel(names.current));
   const input = document.createElement('input');
   input.name = 'name';
   input.value = names.current.name;
   input.autocomplete = 'off';
   input.spellcheck = false;
+  if (portrait && names.portrait) {
+    const img = portrait.querySelector<HTMLImageElement>('.portrait-img');
+    const { expression, shirt } = names.portrait;
+    if (img) {
+      input.addEventListener('input', () => {
+        img.src = portraitDataUrl({
+          expression,
+          label: input.value.trim(),
+          place: names.place,
+          shirt
+        });
+      });
+    }
+  }
   const label = document.createElement('label');
   label.append('New name', input);
   const parts: HTMLElement[] = [now];

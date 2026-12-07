@@ -29,11 +29,10 @@ export const paintNames = (pane: HTMLElement, names: ModernNames) => {
           const button = setupButton(
             entry.id,
             portraitBadge({
-              expression: entry.portrait.expression,
+              ...entry.portrait,
               label: entry.name,
               place: entry.place,
-              scale: 2,
-              shirt: entry.portrait.shirt
+              scale: 2
             }),
             cell('names-player-name', entry.name)
           );
@@ -58,11 +57,10 @@ export const paintNames = (pane: HTMLElement, names: ModernNames) => {
   now.className = 'names-current';
   const portrait = names.portrait
     ? portraitBadge({
-        expression: names.portrait.expression,
+        ...names.portrait,
         label: names.current.name,
         place: names.place,
-        scale: 2,
-        shirt: names.portrait.shirt
+        scale: 2
       })
     : undefined;
   if (portrait) {
@@ -76,14 +74,13 @@ export const paintNames = (pane: HTMLElement, names: ModernNames) => {
   input.spellcheck = false;
   if (portrait && names.portrait) {
     const img = portrait.querySelector<HTMLImageElement>('.portrait-img');
-    const { expression, shirt } = names.portrait;
+    const portraitState = names.portrait;
     if (img) {
       input.addEventListener('input', () => {
         img.src = portraitDataUrl({
-          expression,
-          label: input.value.trim(),
-          place: names.place,
-          shirt
+          ...portraitState,
+          label: input.value.trim() || names.current.name,
+          place: names.place
         });
       });
     }

@@ -509,9 +509,14 @@ describe('Rename players Portraits (#331)', () => {
       })
     );
 
-    // Typing a new name updates the preview portrait live.
+    // Clearing the field keeps the current player's portrait, matching empty-submit behaviour.
     const input =
       renamePane.querySelector<HTMLInputElement>('input[name=name]')!;
+    input.value = '   ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(previewImg.src).toBe(beforeSrc);
+
+    // Typing a new name updates the preview portrait live.
     input.value = newName;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const afterSrc = portraitDataUrl({

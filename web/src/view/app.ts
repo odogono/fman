@@ -684,7 +684,7 @@ export const createApp = ({
             items: entries.map(entry => entry.text),
             kind: 'list',
             label: 'Squad',
-            ...(options.presentation === 'modern'
+            ...(modern()
               ? {
                   portraits: entries.map(({ label, place, portrait }) => ({
                     label,

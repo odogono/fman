@@ -63,6 +63,7 @@ const control = (item: MenuControl) => {
       const label = document.createElement('label');
       const select = document.createElement('select');
       for (const [value, text] of item.choices) {
+        // createElement avoids global Option, which happy-dom does not register.
         const option = document.createElement('option');
         option.value = value;
         option.textContent = text;
@@ -87,11 +88,10 @@ const control = (item: MenuControl) => {
           label.textContent = text;
           entry.append(
             portraitBadge({
-              expression: portrait.portrait.expression,
+              ...portrait.portrait,
               label: portrait.label,
               place: portrait.place,
-              scale: 2,
-              shirt: portrait.portrait.shirt
+              scale: 2
             }),
             label
           );

@@ -14,8 +14,8 @@ import { nextBillsWarning, type NextBillsWarning } from './home';
 import {
   portraitExpression,
   portraitShirt,
-  type PortraitExpression,
-  type PortraitMood
+  type PortraitMood,
+  type PortraitState
 } from './portrait';
 
 type Action = Readonly<{ enabled: boolean; id: string }>;
@@ -28,7 +28,7 @@ export type BidPlayer = Readonly<{
   name: string;
   number: number;
   /** Resolved Portrait state for the player (#330). */
-  portrait: Readonly<{ expression: PortraitExpression; shirt: string }>;
+  portrait: PortraitState;
   skill: number;
   /** D, M or A by category, G for a goalkeeper. */
   tag: string;

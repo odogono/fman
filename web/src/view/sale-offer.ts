@@ -2,7 +2,7 @@ import { offeredAnswers } from '../sim/offers';
 import type { View } from '../sim/session';
 import { clubName, type ClubName } from './home';
 import { bidPlayerOf, type BidPlayer } from './modern-amount';
-import { clubHomeKitInk } from './portrait';
+import { managedClubKitInk, portraitMoodOf } from './portrait';
 
 type Action = Readonly<{ enabled: boolean; id: string }>;
 
@@ -42,13 +42,8 @@ export const saleOfferFor = (view: View): SaleOffer | undefined => {
         ? 'His value exactly'
         : `${pounds(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} his value`,
     player: bidPlayerOf(player, {
-      clubKitInk: clubHomeKitInk(game.clubs[game.club - 1], game.colour),
-      mood: {
-        energy: player.energy,
-        morale: game.morale,
-        status: player.status,
-        weeksOut: player.weeksOut
-      }
+      clubKitInk: managedClubKitInk(game),
+      mood: portraitMoodOf(player, game.morale)
     }),
     refuse: action('sale.no'),
     warning: 'Turning it down may unsettle him: he could miss a match.'

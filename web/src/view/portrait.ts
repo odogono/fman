@@ -1,4 +1,5 @@
 import type { Club } from '../sim/catalogue';
+import type { Game, Player } from '../sim/management';
 import type { Position } from '../sim/squads';
 import { playerArt, type ArtGrid } from './assets/clip-sprites';
 import { inkColours, keeperColourFor } from './clip-match';
@@ -24,6 +25,12 @@ export const freeAgentShirt = '#d7d7d7';
 
 export type PortraitExpression = 'happy' | 'injured' | 'neutral' | 'tired';
 export type PortraitScale = 2 | 4;
+
+/** Resolved, JSON-serialisable Portrait state carried by Modern view models. */
+export type PortraitState = Readonly<{
+  expression: PortraitExpression;
+  shirt: string;
+}>;
 
 export type PortraitMood = Readonly<{
   /** Player's current Energy (1–20). */
@@ -88,6 +95,22 @@ export const clubHomeKitInk = (
   club: Pick<Club, 'kit'> | undefined,
   gameColour?: number
 ): number | undefined => club?.kit?.home ?? gameColour;
+
+/** The managed club's Home kit ink (`club.kit?.home ?? game.colour`). */
+export const managedClubKitInk = (
+  game: Pick<Game, 'club' | 'clubs' | 'colour'>
+): number | undefined => clubHomeKitInk(game.clubs[game.club - 1], game.colour);
+
+/** Builds the live-state mood inputs for a player in the managed club's Squad. */
+export const portraitMoodOf = (
+  player: Pick<Player, 'energy' | 'status' | 'weeksOut'>,
+  morale: number
+): PortraitMood => ({
+  energy: player.energy,
+  morale,
+  status: player.status,
+  weeksOut: player.weeksOut
+});
 
 /**
  * Resolves the shirt colour for a Portrait:

@@ -25,10 +25,11 @@ import type { View } from '../sim/session';
 import { inSquadOrder, playerCategory } from '../sim/squads';
 import { clubName, type ClubName } from './home';
 import {
-  clubHomeKitInk,
+  managedClubKitInk,
   portraitExpression,
+  portraitMoodOf,
   portraitShirt,
-  type PortraitExpression
+  type PortraitState
 } from './portrait';
 
 /** One squad player as a pick team row. */
@@ -53,7 +54,7 @@ export type PickTeamRow = Readonly<{
   /** Out of position (#121): the letter of the line he plays in, and what he counts there. */
   playsIn?: Readonly<{ counts: number; line: LineLetter }>;
   /** Resolved Portrait state for the player (#330). */
-  portrait: Readonly<{ expression: PortraitExpression; shirt: string }>;
+  portrait: PortraitState;
   skill: number;
   status: 'picked' | 'injured' | 'reserve';
   /** The row's block: D, M or A by category, G for a goalkeeper. */
@@ -169,13 +170,7 @@ const rowFor = (player: Player, context: RowContext): PickTeamRow => {
         }
       : {}),
     portrait: {
-      expression: portraitExpression({
-        energy: player.energy,
-        morale,
-        picked: status === 'picked',
-        status: player.status,
-        weeksOut: player.weeksOut
-      }),
+      expression: portraitExpression(portraitMoodOf(player, morale)),
       shirt: portraitShirt({ clubKitInk, position: player.position })
     },
     skill: player.skill,
@@ -270,7 +265,7 @@ export const pickTeamFor = (view: View): PickTeam | undefined => {
     label: string,
     tone: PickTeamAction['tone']
   ): PickTeamAction => ({ enabled: offered.has(id), id, label, tone });
-  const clubKitInk = clubHomeKitInk(game.clubs[game.club - 1], game.colour);
+  const clubKitInk = managedClubKitInk(game);
   const context: RowContext = {
     clubKitInk,
     morale: game.morale,

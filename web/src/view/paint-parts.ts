@@ -210,11 +210,10 @@ export const bidPlayer = (player: BidPlayer) => {
   body.className = 'bid-body';
   body.append(
     portraitBadge({
-      expression: player.portrait.expression,
+      ...player.portrait,
       label: player.name,
       place: player.number,
-      scale: 4,
-      shirt: player.portrait.shirt
+      scale: 4
     }),
     facts
   );

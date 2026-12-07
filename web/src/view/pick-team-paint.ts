@@ -16,11 +16,10 @@ const rowCells = (row: PickTeamRow) => {
   }
   return [
     portraitBadge({
-      expression: row.portrait.expression,
+      ...row.portrait,
       label: row.name,
       place: row.number,
-      scale: 2,
-      shirt: row.portrait.shirt
+      scale: 2
     }),
     cell('pick-tag', row.tag),
     name,

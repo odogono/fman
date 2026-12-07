@@ -9,6 +9,7 @@ import {
 import type { ClubName } from './home';
 import type { BidPlayer } from './modern-amount';
 import type { Strengths } from './pick-team';
+import { portraitBadge } from './portrait';
 
 /** A bar button that changes the amount being entered, not the game. */
 export const amountButton = (
@@ -205,7 +206,18 @@ export const bidPlayer = (player: BidPlayer) => {
     row.append(dt, dd);
     facts.append(row);
   }
-  section.append(heading, facts);
+  const body = document.createElement('div');
+  body.className = 'bid-body';
+  body.append(
+    portraitBadge({
+      ...player.portrait,
+      label: player.name,
+      place: player.number,
+      scale: 4
+    }),
+    facts
+  );
+  section.append(heading, body);
   return section;
 };
 

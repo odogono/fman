@@ -662,7 +662,7 @@ main {
 }
 .pick-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 36px 48px 74px 26px;
+  grid-template-columns: 32px 24px minmax(0, 1fr) 28px 40px 48px 72px 24px;
   gap: 4px;
   align-items: center;
   width: 100%;
@@ -733,6 +733,32 @@ button.pick-row:focus-visible {
   padding: 0 2px;
   background: var(--bright-4);
   color: var(--normal-0);
+}
+@media (max-width: 479px) {
+  .pick-row {
+    grid-template-columns: 32px 20px minmax(0, 1fr) 20px 32px 24px 62px 20px;
+    gap: 3px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .pick-row .pick-tag,
+  .pick-row .pick-marker {
+    min-width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+  .pick-row .pick-plays {
+    margin-left: 3px;
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  .pick-row.pick-header [data-short] {
+    font-size: 0;
+  }
+  .pick-row.pick-header [data-short]::after {
+    content: attr(data-short);
+    font-size: 13px;
+  }
 }
 .pick-none {
   padding: 8px 4px;
@@ -1761,6 +1787,12 @@ button.latest-moment:focus-visible,
 .bid-player .pick-tag {
   background: var(--bright-7);
   color: var(--ink, var(--normal-0));
+}
+.bid-body {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
 }
 .bid-name {
   flex: 1;

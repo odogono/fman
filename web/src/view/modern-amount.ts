@@ -11,6 +11,12 @@ import type { View } from '../sim/session';
 import { playerCategory } from '../sim/squads';
 import { changeAmount, type AmountEntry } from './amount-entry';
 import { nextBillsWarning, type NextBillsWarning } from './home';
+import {
+  portraitExpression,
+  portraitShirt,
+  type PortraitMood,
+  type PortraitState
+} from './portrait';
 
 type Action = Readonly<{ enabled: boolean; id: string }>;
 
@@ -21,6 +27,8 @@ export type BidPlayer = Readonly<{
   energy: number;
   name: string;
   number: number;
+  /** Resolved Portrait state for the player (#330). */
+  portrait: PortraitState;
   skill: number;
   /** D, M or A by category, G for a goalkeeper. */
   tag: string;
@@ -59,11 +67,24 @@ export type ModernAmount = Readonly<{
 }>;
 
 /** A player as a bid or a sale offer shows him. */
-export const bidPlayerOf = (player: Player): BidPlayer => ({
+export const bidPlayerOf = (
+  player: Player,
+  options?: Readonly<{
+    clubKitInk?: number | undefined;
+    mood?: PortraitMood | undefined;
+  }>
+): BidPlayer => ({
   category: playerCategory(player),
   energy: player.energy,
   name: player.name.trim(),
   number: player.id,
+  portrait: {
+    expression: portraitExpression(options?.mood),
+    shirt: portraitShirt({
+      clubKitInk: options?.clubKitInk,
+      position: player.position
+    })
+  },
   skill: player.skill,
   tag: player.position === 'GK' ? 'G' : 'DMA'.charAt(playerCategory(player)),
   value: player.value
